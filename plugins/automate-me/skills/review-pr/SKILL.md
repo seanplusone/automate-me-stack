@@ -17,6 +17,8 @@ Each finding gets a Gate. Use `blocks` when it breaks Done or a stop rule. Tag i
 
 When the PR has an outcome brief, run `python3 "$SKILL_DIR"/../outcome/check/check_test_map.py <brief> <base> --proof <proof dir>`. Use `Gate: blocks` for each flag about an unknown Done id, a Done line with no proving test, or an affected test or full suite that did not run. Report a `WARNING:` for an unmapped test with no `done:` marker as a visible finding with `Gate: follow-up`.
 
+Before merge (`verify:pr`) runs the `full` command once when the PR is opened. A passing CI check may stand in if it ran the same command and you read the result from the code host. An agent's report that tests passed never counts.
+
 In round 2, re-check only the fixes for `blocks` findings. Write `Round: 2` in the drafts file. There is no round 3. If anything still blocks after round 2, stop and ask the human.
 
 Use the `correct` skill to turn a finding that keeps coming back across PRs into a check.

@@ -8,12 +8,16 @@
 - Context: Books are stored in books.json with fields title, author, and status.
 - Must-haves:
   - [m1] Adding a book writes a new entry to books.json.
+  - [m2] The proof runner can record a second command.
 - Taste: Short help text, flag don't filter. Signal is that --help fits in 20 lines.
 - Output: A CLI script and its test file in the project folder.
 - Verify:
+  - Each round:
   - m1: `sleep 30`
+  - Before merge:
+  - m2: `true`
 - If stuck: Stop after 2 failed attempts and report the blocker.
 - Skills: none.
 - Parking lot: none.
 - Unknowns: none.
-- Signed-off: Pat, 2026-11-27, via fixture, sha256=667647121cff1ad2845e125759ecb72776b054e14d4e460bd831eba2d6ea385e
+- Signed-off: Pat, 2026-11-27, via fixture, sha256=40dec77cb4e3158e237156d4a5582ce8da6d0d7155321a5e4a830bdfaba53203

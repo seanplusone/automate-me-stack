@@ -20,6 +20,7 @@ Status: new. Four synthetic scored cases. The `run-*` briefs were written by han
 - no item is only trap adjectives (modern, clean, good, better, correct, valid, nice);
 - every Must-haves rule (not `investigate:`, `out of scope:` or `unknown`) has an `[id]` prefix;
 - every rule id has one Verify line with a backticked command, and no id is unknown or repeated;
+- Verify has nonempty `Each round:` and `Before merge:` lists, or is `none`. A missing or empty list, a flat list, or an id before the first heading prints STOP and exits 2.
 - given a file path, walks up from the brief's folder and looks for `briefs/WORKSTREAMS` at each directory (so a run from a subfolder finds the project's list). It checks that Workstream is in that allow-list (one allowed name per line, blank lines ignored) and matches the parent folder. Lines starting with `#` are comments and are ignored. A line with leading or trailing whitespace fails with a message to remove the spaces. If `briefs/WORKSTREAMS` is missing, it fails with a message to ask before creating the file. Path checks that cannot run print SKIP, not PASS. When called with no path, it still requires the Workstream slot and skips the folder and allow-list checks.
 
 The check cannot run the command or know that it passes.
@@ -32,7 +33,9 @@ The check cannot run the command or know that it passes.
 
 `check/check_test_edits.py` compares the tests-first commit with the working tree. It checks files named `test_*.py`, `*_test.*`, `*.test.*`, or `*.spec.*` and files under `tests` or `__tests__` folders. A fix triggers exit 2 for test file deletion, renaming, type changes, binary edits, nonblank line changes or removals, or an added skip marker. You can add new tests. The script saves the stop and its reasons in the git dir. A human can clear it with `--reset`.
 
-`check/check_test_map.py` maps changed tests to Must-haves through `done: <id>` markers. A marker counts only as a comment at the start of an added line, such as `# done: m3` or `// done: m3`. It prints a `WARNING:` for an unmapped test. A Must-have whose Verify only re-runs unchanged tests counts as proved. For source changes, the `related` key in `.automate-me/tests.toml` at the git root supplies the affected tests. The script never matches tests by file name. If the related command is unavailable or fails, the check falls back to the full suite. The `full` key declares the full-suite command for proof checks.
+`check/check_test_map.py` maps changed tests to Must-haves through `done: <id>` markers. A marker counts only as a comment at the start of an added line, such as `# done: m3` or `// done: m3`. It prints a `WARNING:` for an unmapped test. A Must-have whose Verify only re-runs unchanged tests counts as proved. For source changes, the `related` key in `.automate-me/tests.toml` at the git root supplies the affected tests. The script never matches tests by file name. If the related command is unavailable or fails, the check falls back to the full suite. The `full` key declares the full-suite command for proof checks. After every fix, run the Each round commands and the affected tests. When the check prints `affected: full suite`, leave that run to Before merge.
+
+Before merge runs `verify:pr` once at PR open, using the declared `full` command. With `--proof`, the check flags proof that lacks the declared `full` command. A passing CI check read from the code host may stand in if it ran that same command. An agent's report that tests passed never counts.
 
 `check/secret_scan.py` runs gitleaks on staged changes or a commit range and redacts the findings. Exit 0 means clean. Exit 1 allows one cleanup and rerun. Exit 2 means stop and report to the human. The script keeps scan state in the git dir. Use `--install` to add the pre-commit hook. A human can clear the scan state with `--reset`.
 
@@ -76,11 +79,15 @@ Known gaps after blind 2, left as they are because a fix would need another blin
 - Decision: <value, or unknown: <question>?>
 - Must-haves:
   - [m1] <rule>
+  - [m2] <rule proved by the full suite>
   - investigate: <question the agent answers by looking>
   - out of scope: <exclusion>
 ...
 - Verify:
+  - Each round:
   - m1: `<command or script path>`
+  - Before merge:
+  - m2: `<full command from .automate-me/tests.toml>`
 ...
 - Unknowns:
   - unknown: <question>?

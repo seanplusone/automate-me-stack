@@ -108,27 +108,26 @@ def related_tests(root, command, sources):
 
 def affected_findings(root, sources, changed_tests, proof):
     related, full, reason = test_commands(root)
-    if reason is None:
-        tests, reason = related_tests(root, related, sources)
-    if reason is not None:
-        yield f"affected: full suite ({reason})"
-        if proof is None:
-            return
-        if full is None:
-            yield (f"WARNING: no full command in {TEST_CONFIG}, so the proof cannot show the full suite ran. "
-                   f"Add a full key to {TEST_CONFIG}.")
-        elif not any(full in output for output in proof):
-            yield (f"FLAG: the proof does not show the full suite command: {full}; "
-                   "run it and add its output to the proof.")
-        return
+    if sources:
+        if reason is None:
+            tests, reason = related_tests(root, related, sources)
+        if reason is not None:
+            yield f"affected: full suite ({reason})"
+            if proof is not None and full is None:
+                yield (f"WARNING: no full command in {TEST_CONFIG}, so the proof cannot show the full suite ran. "
+                       f"Add a full key to {TEST_CONFIG}.")
+        else:
+            affected = sorted(tests.difference(changed_tests))
+            for path in affected:
+                yield f"affected: {path}"
+            if proof is not None:
+                for path in affected:
+                    if not any(path in output for output in proof):
+                        yield f"FLAG: affected test {path} is not in the proof; run it and add its output to the proof."
 
-    affected = sorted(tests.difference(changed_tests))
-    for path in affected:
-        yield f"affected: {path}"
-    if proof is not None:
-        for path in affected:
-            if not any(path in output for output in proof):
-                yield f"FLAG: affected test {path} is not in the proof; run it and add its output to the proof."
+    if proof is not None and full is not None and not any(full in output for output in proof):
+        yield (f"FLAG: the proof does not show the full suite command: {full}; "
+               "run it and add its output to the proof.")
 
 
 def read_proof(directory):
@@ -157,7 +156,7 @@ def main():
         test_markers = {path: marker_ids(root, base, path) for path in paths if is_test(path)}
         sources = [path for path in paths if path not in test_markers]
         findings = list(map_findings(rules, test_markers))
-        if sources:
+        if sources or proof is not None:
             findings.extend(affected_findings(root, sources, test_markers, proof))
     except (OSError, ValueError, subprocess.CalledProcessError) as err:
         reason = os.fsdecode(err.stderr).strip() if isinstance(err, subprocess.CalledProcessError) else str(err)

@@ -15,7 +15,9 @@
 - Taste: Bright kitchen, flag don't filter. Signal is natural light in the kitchen photo.
 - Output: A CSV table of 10 listings with url, beds, rent, walk_min, and notes.
 - Verify:
+  - Each round:
   - m1: `awk -F, '$2 >= 2 && $3 <= 2800' listings.csv | grep -c .`
+  - Before merge:
   - m2: `awk -F, '$4 <= 15' listings.csv | grep -c .`
 - If stuck: Stop after 2 sources fail and report the gaps.
 - Skills: none.
