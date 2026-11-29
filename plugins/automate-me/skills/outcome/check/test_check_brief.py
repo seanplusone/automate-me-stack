@@ -14,6 +14,7 @@ from check_brief import check, find_workstreams  # noqa: E402
 FAILS = []
 RAN = []
 
+# done: m5
 GOOD = """# Brief: t
 
 - Workstream: demo
@@ -24,10 +25,14 @@ GOOD = """# Brief: t
 - Context: The couple pays 2600.
 - Must-haves:
   - [m1] 3 bed. Proof is the listing.
+  - [merge] The listings pass the final checks.
 - Taste: Modern, flag don't filter. Signal is the kitchen photo.
 - Output: 10 rows with link and price.
 - Verify:
+  - Each round:
   - m1: `python3 check_listings.py`
+  - Before merge:
+  - merge: `python3 check_all.py`
 - If stuck: Stop after one peek.
 - Skills: none.
 - Parking lot: none.
@@ -81,6 +86,8 @@ PLAN, TAGS, DEFAULT = "Plan first says yes or none needed", "tagged items in the
 UNK, LIST, QS, TRAP = ("every unknown has a question", "Unknowns list matches the slots",
                        "at most 3 questions, each a question", "no bare trap adjective")
 HAS_ID = "every Must-have has an id"
+VERIFY_BLOCK = GOOD[GOOD.index("- Verify:"):GOOD.index("\n- If stuck:")]
+VERIFY_LISTS = "Verify has Each round and Before merge lists"
 HAS_VERIFY = "every Must-have id has a Verify line"
 HAS_CMD = "every Verify line has a backticked command"
 KNOWN_ID = "every Verify line names a Must-have id"
@@ -143,8 +150,8 @@ expect("empty backticks in Verify line",
 expect("unknown id in Verify line",
        swap("  - m1: `python3 check_listings.py`", "  - m1: `python3 check_listings.py`\n  - m2: `python3 check_bath.py`"), {KNOWN_ID})
 expect("Verify line with no id at all",
-       swap("- Verify:\n  - m1: `python3 check_listings.py`", "- Verify: Every claim names its photo, or says guess."),
-       {HAS_VERIFY, HAS_CMD, KNOWN_ID})
+       swap(VERIFY_BLOCK, "- Verify: Every claim names its photo, or says guess."),
+       {HAS_VERIFY, HAS_CMD, KNOWN_ID, VERIFY_LISTS})
 expect("duplicate id among Must-haves",
        swap("  - [m1] 3 bed. Proof is the listing.", "  - [m1] 3 bed. Proof is the listing.\n  - [m1] 2 bath. Proof is the listing."), {UNIQUE_ID})
 expect("duplicate id among Verify lines",
@@ -156,10 +163,10 @@ expect("two rules with two Verify lines pass",
        swap("  - [m1] 3 bed. Proof is the listing.", "  - [m1] 3 bed. Proof is the listing.\n  - [m2] 2 bath. Proof is the listing.",
             swap("  - m1: `python3 check_listings.py`", "  - m1: `python3 check_listings.py`\n  - m2: `python3 check_bath.py`")), set())
 expect("Verify none with only investigate items passes",
-       swap("  - [m1] 3 bed. Proof is the listing.", "  - investigate: Does it allow pets?",
-            swap("- Verify:\n  - m1: `python3 check_listings.py`", "- Verify: none")), set())
+       swap("  - [m1] 3 bed. Proof is the listing.\n  - [merge] The listings pass the final checks.", "  - investigate: Does it allow pets?",
+            swap(VERIFY_BLOCK, "- Verify: none")), set())
 expect("Verify none with a rule fails",
-       swap("- Verify:\n  - m1: `python3 check_listings.py`", "- Verify: none"), {HAS_VERIFY})
+       swap(VERIFY_BLOCK, "- Verify: none"), {HAS_VERIFY})
 expect("note after Verify command passes",
        swap("  - m1: `python3 check_listings.py`", "  - m1: `python3 check_listings.py` exits 0 when all rows match"), set())
 expect("Verify command may contain colon-space and command substitution",
@@ -232,7 +239,7 @@ FIXTURES = os.path.join(HERE, "fixtures")
 CHECK = os.path.join(HERE, "check_brief.py")
 
 
-def expect_fixture(filename, want_fail, not_fail=(), want_pattern=None, want_skip=(), name=None, isolate=False):
+def expect_fixture(filename, want_fail, not_fail=(), want_pattern=None, want_skip=(), name=None, isolate=False, want_exit=1):
     name = name or f"fixture {filename}"
     RAN.append(name)
     path = os.path.join(FIXTURES, filename)
@@ -257,8 +264,8 @@ def expect_fixture(filename, want_fail, not_fail=(), want_pattern=None, want_ski
             FAILS.append(f"{name}: wanted exit 0, got {proc.returncode}")
         return
     line = f"FAIL {want_fail}"
-    if proc.returncode != 1 or line not in lines:
-        FAILS.append(f"{name}: wanted exit 1 with {line!r}, got exit {proc.returncode}")
+    if proc.returncode != want_exit or line not in lines:
+        FAILS.append(f"{name}: wanted exit {want_exit} with {line!r}, got exit {proc.returncode}")
         return
     reasons = []
     for bad in not_fail:
@@ -277,16 +284,16 @@ def expect_fixture(filename, want_fail, not_fail=(), want_pattern=None, want_ski
 
 expect_fixture("briefs/demo/valid.md", None)
 expect_fixture("briefs/demo/missing-id.md", HAS_ID)
-expect_fixture("briefs/demo/missing-verify.md", HAS_VERIFY)
+expect_fixture("briefs/demo/missing-verify.md", HAS_VERIFY, want_exit=2)
 expect_fixture("briefs/demo/prose-only.md", HAS_CMD)
 expect_fixture("briefs/demo/unknown-id.md", KNOWN_ID)
 expect_fixture("briefs/demo/duplicate-id.md", UNIQUE_ID)
 expect_fixture("briefs/demo/no-workstream.md", PRESENT)
 # Separate tree with demo-only WORKSTREAMS: unknown-list/briefs/ghost/unknown-workstream.md
-expect_fixture("unknown-list/briefs/ghost/unknown-workstream.md", WS_LISTED, not_fail=(WS_FOLDER,))
+expect_fixture("unknown-list/briefs/ghost/unknown-workstream.md", WS_LISTED, not_fail=(WS_FOLDER,), want_exit=2)
 expect_fixture("briefs/demo/folder-mismatch.md", WS_FOLDER, not_fail=(WS_LISTED,))
 expect_fixture("no-list/briefs/demo/brief.md", WS_FILE, not_fail=(WS_LISTED, WS_FOLDER),
-               want_pattern=r"create.*WORKSTREAMS", isolate=True)
+               want_pattern=r"create.*WORKSTREAMS", isolate=True, want_exit=2)
 expect_fixture("briefs/demo/no-verify-command.md", HAS_CMD)
 expect_fixture("briefs/demo/no-workstream.md", PRESENT,
                want_pattern=r"add `?- Workstream: demo`?",
@@ -299,7 +306,7 @@ expect_fixture("no-list/briefs/demo/brief.md", WS_FILE,
                want_pattern=r"create.*WORKSTREAMS",
                want_skip=(WS_LISTED, WS_FOLDER),
                name="no-list fixture skips downstream workstream checks",
-               isolate=True)
+               isolate=True, want_exit=2)
 
 
 def expect_find_workstreams_from_subfolder():

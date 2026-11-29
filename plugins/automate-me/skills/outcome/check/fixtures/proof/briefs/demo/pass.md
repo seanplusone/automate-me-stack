@@ -13,8 +13,10 @@
 - Taste: Short help text, flag don't filter. Signal is that --help fits in 20 lines.
 - Output: A CLI script and its test file in the project folder.
 - Verify:
+  - Each round:
   - m1: `true`
   - m2: `echo ok`
+  - Before merge:
   - m3: `test -f check/fixtures/proof/briefs/demo/pass.md`
 - If stuck: Stop after 2 failed attempts and report the blocker.
 - Skills: none.

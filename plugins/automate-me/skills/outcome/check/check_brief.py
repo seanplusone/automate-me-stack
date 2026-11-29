@@ -24,6 +24,7 @@ Fails when:
   visible signal named;
 - a Must-haves rule (not `investigate:`, `out of scope:` or `unknown`) has no `[id]` prefix;
 - a Must-have id has no Verify line, or a Verify line names no id or an unknown id;
+- Verify is neither `none` nor two nonempty lists with every id under a heading;
 - a Verify line has no backticked command, or the command is not first in the value;
 - an id is used more than once among Must-haves or among Verify lines;
 - Kind is `ui` and `Design facts` is missing or empty, or the named path does not exist
@@ -35,7 +36,7 @@ Fails when:
   and are ignored; padded lines fail with a message to remove the spaces), Workstream is not
   listed in the nearest `briefs/WORKSTREAMS`, or the parent folder name does not match Workstream
   (omitted when no path is given; path checks that cannot run print SKIP, not PASS).
-Prints a PASS, FAIL, or SKIP line per check and exits 1 only on FAIL.
+Prints a PASS, FAIL, or SKIP line per check and exits 2 on a Verify list failure or 1 on other failures.
 """
 import os
 import re
@@ -59,6 +60,8 @@ TAGS = {"investigate": ["Must-haves"], "out of scope": ["Must-haves"], "how": ["
 TAG = re.compile(r"^(" + "|".join(map(re.escape, TAGS)) + r"):", re.I)
 RULE_ID = re.compile(r"^\[([A-Za-z][A-Za-z0-9_-]*)\]\s+\S")
 VERIFY_ID = re.compile(r"^([A-Za-z][A-Za-z0-9_-]*):\s*(.*)$")
+VERIFY_LISTS = {label.lower(): label for label in ("Each round:", "Before merge:")}
+VERIFY_LIST_CHECK = "Verify has Each round and Before merge lists"
 BACKTICK_CMD = re.compile(r"^\s*`\s*[^`\s][^`]*`")
 BACKTICK_SPAN = re.compile(r"`\s*[^`\s][^`]*`")
 SIGNOFF_HASH = re.compile(r"\bsha256=([0-9a-f]{64})\b")
@@ -213,12 +216,19 @@ def check(text, path=None):
     verify_items = [] if is_none(verify) else verify
     rule_id_set = set(rule_ids)
     verify_ids, no_cmd, bad_verify_id = [], [], []
+    populated_lists = set()
+    list_fails = []
+    heading = None
+
     def no_cmd_detail(label, value):
         if BACKTICK_SPAN.search(value):
             return f"Verify: {label!r} has a backticked command, but not first; the command must come first"
         return f"Verify: {label!r} has no backticked command; the command must come first"
 
     for v in verify_items:
+        if v.lower() in VERIFY_LISTS:
+            heading = v.lower()
+            continue
         m = VERIFY_ID.match(v)
         if not m:
             bad_verify_id.append(f"Verify: {v!r} has no '<id>:' prefix")
@@ -227,10 +237,19 @@ def check(text, path=None):
             continue
         vid, rest = m.group(1), m.group(2)
         verify_ids.append(vid)
+        if heading is None:
+            list_fails.append(f"Verify id {vid!r} appears before either heading")
+        else:
+            populated_lists.add(heading)
         if vid not in rule_id_set:
             bad_verify_id.append(f"Verify: {vid!r} is not a Must-have id")
         if rules and not BACKTICK_CMD.search(rest):
             no_cmd.append(no_cmd_detail(vid, rest))
+
+    if not is_none(verify):
+        list_fails.extend(f"Verify has no id lines under {label!r}"
+                          for key, label in VERIFY_LISTS.items() if key not in populated_lists)
+    add(VERIFY_LIST_CHECK, list_fails)
 
     verify_id_set = set(verify_ids)
     add("every Must-have id has a Verify line",
@@ -300,7 +319,7 @@ def check(text, path=None):
 
 
 def main(path):
-    failed = False
+    exit_code = 0
     with open(path) as f:
         text = f.read()
     for name, fails in check(text, path):
@@ -310,9 +329,14 @@ def main(path):
         print(f"{'FAIL' if fails else 'PASS'} {name}")
         for fail in fails:
             print(f"  {fail}")
-        failed = failed or bool(fails)
-    print(f"{'FAIL' if failed else 'PASS'} brief: {path}")
-    return 1 if failed else 0
+        if fails and name == VERIFY_LIST_CHECK:
+            print(f'STOP: {"; ".join(fails)}. Split Verify into "Each round:" and "Before merge:" lists, '
+                  'each with at least one id line.')
+            exit_code = 2
+        elif fails:
+            exit_code = max(exit_code, 1)
+    print(f"{'FAIL' if exit_code else 'PASS'} brief: {path}")
+    return exit_code
 
 
 if __name__ == "__main__":

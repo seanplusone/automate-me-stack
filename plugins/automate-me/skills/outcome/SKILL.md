@@ -85,12 +85,16 @@ Once Kind is ui, ask for the design facts file path right away, before filling o
 - Context: <what exists: repo, files, links, prior decisions>
 - Must-haves:
   - [m1] <checkable rule>
+  - [m2] <rule proved by the full suite>
   - investigate: <a question the agent answers by looking>
   - out of scope: <what the speaker excluded>
 - Taste: <preferences, each "flag, don't filter", with its visible signal>
 - Output: <what comes back, how many, which fields>
 - Verify:
+  - Each round:
   - m1: `<command or script path that exits 0 when the rule holds>`
+  - Before merge:
+  - m2: `<full suite command>`
 - If stuck: <stop rule, loop cap, never loosen a must-have without asking, report only>
 - Skills:
   - <skills to call later; none run yet>
@@ -107,6 +111,10 @@ Once Kind is ui, ask for the design facts file path right away, before filling o
 A slot with more than one item puts each on its own indented `  - ` line.
 
 Each Must-haves rule gets an id (`[m1]`) and one Verify line with a backticked command that the brief writer proposes. If a rule has no command yet, write `unknown: <what command proves it?>` in Must-haves instead of a rule, and ask it in the read-back. `investigate:` and `out of scope:` items take no id and no Verify line. With no rules, Verify is `none`. check_brief.py cannot run the command or know that it passes. The builder runs every Verify command with `python3 "$SKILL_DIR"/check/proof.py run <brief.md> <out dir>`. The work is not done until `python3 "$SKILL_DIR"/check/proof.py check <brief.md> <out dir>` passes.
+
+Verify holds two lists, `Each round:` and `Before merge:`, each with at least one id line. `check_brief.py` prints STOP for a flat Verify list, a missing or empty list, or an id before the first heading.
+
+**Each round** runs after every fix, with the tests mapped to Done lines and a fast smoke check. **Before merge** runs once, when the PR is opened. That run is verify:pr, the exact command CI will run later. It is never skipped, because scoped tests miss config, CSS and end-to-end changes.
 
 Plan first is the agent's call, never a question for the user. Write `yes: <what the plan shows>` when the work is big, runs many agents, or costs real time or money. Write `none needed` when it is one pass the user can redo cheaply.
 

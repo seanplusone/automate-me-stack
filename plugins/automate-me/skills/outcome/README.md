@@ -20,6 +20,7 @@ Status: new. Four synthetic scored cases. The `run-*` briefs were written by han
 - no item is only trap adjectives (modern, clean, good, better, correct, valid, nice);
 - every Must-haves rule (not `investigate:`, `out of scope:` or `unknown`) has an `[id]` prefix;
 - every rule id has one Verify line with a backticked command, and no id is unknown or repeated;
+- Verify has nonempty `Each round:` and `Before merge:` lists, or is `none`. A missing or empty list, a flat list, or an id before the first heading prints STOP and exits 2.
 - given a file path, walks up from the brief's folder and looks for `briefs/WORKSTREAMS` at each directory (so a run from a subfolder finds the project's list). It checks that Workstream is in that allow-list (one allowed name per line, blank lines ignored) and matches the parent folder. Lines starting with `#` are comments and are ignored. A line with leading or trailing whitespace fails with a message to remove the spaces. If `briefs/WORKSTREAMS` is missing, it fails with a message to ask before creating the file. Path checks that cannot run print SKIP, not PASS. When called with no path, it still requires the Workstream slot and skips the folder and allow-list checks.
 
 The check cannot run the command or know that it passes.
@@ -76,11 +77,15 @@ Known gaps after blind 2, left as they are because a fix would need another blin
 - Decision: <value, or unknown: <question>?>
 - Must-haves:
   - [m1] <rule>
+  - [m2] <rule proved by the full suite>
   - investigate: <question the agent answers by looking>
   - out of scope: <exclusion>
 ...
 - Verify:
+  - Each round:
   - m1: `<command or script path>`
+  - Before merge:
+  - m2: `<full suite command>`
 ...
 - Unknowns:
   - unknown: <question>?
