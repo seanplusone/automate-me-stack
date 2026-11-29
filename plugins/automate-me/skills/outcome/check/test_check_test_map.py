@@ -82,7 +82,7 @@ def unknown_id(repo):
     # done: m3
     base = init(repo)
     add_cart_test(repo, "# done: m99\n")
-    expect(repo, "docs.md", base, f"FLAG: {CART} names unknown Done id m99.", code=1)
+    expect(repo, "docs.md", base, f"FLAG: {CART} names unknown Done id m99; fix the marker or add the id to the brief.", code=1)
 
 
 def no_proving_test(repo):
@@ -154,7 +154,7 @@ def fallback(repo):
     write(repo, "proof/verify-1.txt", "make test\n")
     expect(
         repo, "docs.md", base, line,
-        "FLAG: the proof does not show the full suite command: make test-all.",
+        "FLAG: the proof does not show the full suite command: make test-all; run it and add its output to the proof.",
         code=1, proof=True,
     )
     write(repo, "proof/verify-1.txt", "make test-all\n")
@@ -169,6 +169,14 @@ def complete(repo):
     expect(repo, "cart.md", base, "affected: tests/test_b.py", proof=True)
 
 
+def rerun_existing(repo):
+    # done: m4
+    base = init(repo, **{"src/price.py": "price = 1\n", "tests/test_price.py": "price = 1\n"})
+    write(repo, "src/price.py", "price = 2\n")
+    add_cart_test(repo, "# done: m3\n")
+    expect(repo, "rerun.md", base, "affected: full suite (no .automate-me/tests.toml)")
+
+
 def errors(repo):
     # done: m1
     base = init(repo)
@@ -180,6 +188,7 @@ def main(args):
     cases = {case.__name__.replace("_", "-"): case for case in (
         unmapped, unknown_id, no_proving_test, affected, fallback, complete, errors,
     )}
+    cases["rerun-existing"] = rerun_existing
     if len(args) > 1 or (args and args[0] not in cases):
         print(f"Usage: {Path(__file__).name} [{'|'.join(cases)}]", file=sys.stderr)
         return 2
