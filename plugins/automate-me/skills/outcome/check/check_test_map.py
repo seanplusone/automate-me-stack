@@ -40,9 +40,13 @@ def brief_ids(path):
     return {rule_id: commands.get(rule_id, "") for rule_id in ids}
 
 
-def names_test(command):
-    return any(is_test(os.path.basename(token.strip("'\":;&|()<>")))
-               for token in command.split())
+def names_changed_test(command, changed_tests):
+    for token in command.split():
+        token = token.strip("'\":;&|()<>").removeprefix("./")
+        if token and not any(char in token for char in "*?[") and is_test(os.path.basename(token)):
+            if any(path == token or path.endswith("/" + token) for path in changed_tests):
+                return True
+    return False
 
 
 def marker_ids(root, base, path):
@@ -66,9 +70,9 @@ def map_findings(rules, test_markers):
         proved.update(ids)
         for rule_id in ids:
             if rule_id not in rules:
-                yield f"FLAG: {path} names unknown Done id {rule_id}."
+                yield f"FLAG: {path} names unknown Done id {rule_id}; fix the marker or add the id to the brief."
     for rule_id, command in rules.items():
-        if rule_id not in proved and names_test(command):
+        if rule_id not in proved and names_changed_test(command, test_markers):
             yield f"FLAG: {rule_id} has no proving test; add done: {rule_id} to the test that proves it."
 
 
@@ -111,9 +115,11 @@ def affected_findings(root, sources, changed_tests, proof):
         if proof is None:
             return
         if full is None:
-            yield f"WARNING: no full command in {TEST_CONFIG}, so the proof cannot show the full suite ran."
+            yield (f"WARNING: no full command in {TEST_CONFIG}, so the proof cannot show the full suite ran. "
+                   f"Add a full key to {TEST_CONFIG}.")
         elif not any(full in output for output in proof):
-            yield f"FLAG: the proof does not show the full suite command: {full}."
+            yield (f"FLAG: the proof does not show the full suite command: {full}; "
+                   "run it and add its output to the proof.")
         return
 
     affected = sorted(tests.difference(changed_tests))
