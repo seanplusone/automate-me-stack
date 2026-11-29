@@ -15,6 +15,8 @@ Answer one question. "Does this meet the brief's Done, and does it break a stop 
 
 Each finding gets a Gate. Use `blocks` when it breaks Done or a stop rule. Tag it `blocking` and fix it in the same PR with no new brief. Use `follow-up` for everything else. Put each follow-up on the follow-up list using its Gate line. Follow-ups do not block the merge.
 
+When the PR has an outcome brief, run `python3 "$SKILL_DIR"/../outcome/check/check_test_map.py <brief> <base> --proof <proof dir>`. Use `Gate: blocks` for each flag about an unknown Done id, a Done line with no proving test, or an affected test or full suite that did not run. Report a `WARNING:` for an unmapped test with no `done:` marker as a visible finding with `Gate: follow-up`.
+
 In round 2, re-check only the fixes for `blocks` findings. Write `Round: 2` in the drafts file. There is no round 3. If anything still blocks after round 2, stop and ask the human.
 
 Use the `correct` skill to turn a finding that keeps coming back across PRs into a check.
