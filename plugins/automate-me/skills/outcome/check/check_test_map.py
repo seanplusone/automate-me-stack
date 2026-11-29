@@ -16,7 +16,7 @@ sys.dont_write_bytecode = True
 from check_brief import RULE_ID, VERIFY_ID, parse
 from check_test_edits import is_test
 
-MARKER = re.compile(r"done:\s*([A-Za-z][A-Za-z0-9_-]*(?:\s*,\s*[A-Za-z][A-Za-z0-9_-]*)*)")
+MARKER = re.compile(r"^\s*(?:#+|//+|--|;+|%+|/\*+)\s*done:\s*([A-Za-z][A-Za-z0-9_-]*(?:\s*,\s*[A-Za-z][A-Za-z0-9_-]*)*)")
 TEST_CONFIG = ".automate-me/tests.toml"
 
 
@@ -55,7 +55,7 @@ def marker_ids(root, base, path):
     ids = {}
     for line in patch.split("\n"):
         if line.startswith("+") and not line.startswith("+++"):
-            for match in MARKER.finditer(line[1:]):
+            if match := MARKER.match(line[1:]):
                 ids.update(dict.fromkeys(rule_id.strip() for rule_id in match[1].split(",")))
     return ids
 
