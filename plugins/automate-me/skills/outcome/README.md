@@ -32,6 +32,8 @@ The check cannot run the command or know that it passes.
 
 `check/check_test_edits.py` compares the tests-first commit with the working tree. It checks files named `test_*.py`, `*_test.*`, `*.test.*`, or `*.spec.*` and files under `tests` or `__tests__` folders. A fix triggers exit 2 for test file deletion, renaming, type changes, binary edits, nonblank line changes or removals, or an added skip marker. You can add new tests. The script saves the stop and its reasons in the git dir. A human can clear it with `--reset`.
 
+`check/check_test_map.py` maps changed tests to Must-haves through `done: <id>` markers. A marker counts only as a comment at the start of an added line, such as `# done: m3` or `// done: m3`. It prints a `WARNING:` for an unmapped test. A Must-have whose Verify only re-runs unchanged tests counts as proved. For source changes, the `related` key in `.automate-me/tests.toml` at the git root supplies the affected tests. The script never matches tests by file name. If the related command is unavailable or fails, the check falls back to the full suite. The `full` key declares the full-suite command for proof checks.
+
 `check/secret_scan.py` runs gitleaks on staged changes or a commit range and redacts the findings. Exit 0 means clean. Exit 1 allows one cleanup and rerun. Exit 2 means stop and report to the human. The script keeps scan state in the git dir. Use `--install` to add the pre-commit hook. A human can clear the scan state with `--reset`.
 
 `check/score_case.py` scores a brief against a case key: facts in the speaker's words, slot terms, gaps asked rather than guessed, guesses that must not appear, and Parking lot items.
@@ -120,8 +122,10 @@ outcome/
     check_roles.py                  checks role maps and handoffs
     check_signoff.py                checks sign-off for the current Done
     check_test_edits.py             stops when a fix edits an existing test
+    check_test_map.py               maps changed tests to Done and checks affected tests
     fixtures/                       synthetic briefs, one defect each, used by the test
       roles/                        maps for test_check_roles.py
+      test-map/                     briefs and fake related command for test_check_test_map.py
       proof/                        briefs for test_proof.py
     proof.py                        runs Verify commands and checks saved proof files
     score_case.py                   scores a brief against a case key
@@ -130,6 +134,7 @@ outcome/
     test_check_roles.py             python3 check/test_check_roles.py
     test_check_signoff.py           python3 check/test_check_signoff.py
     test_check_test_edits.py        python3 check/test_check_test_edits.py
+    test_check_test_map.py          python3 check/test_check_test_map.py
     test_proof.py                   python3 check/test_proof.py
     test_score_case.py              python3 check/test_score_case.py
     test_secret_scan.py             python3 check/test_secret_scan.py
@@ -160,6 +165,7 @@ python3 check/test_check_brief.py
 python3 check/test_check_roles.py
 python3 check/test_check_signoff.py
 python3 check/test_check_test_edits.py
+python3 check/test_check_test_map.py
 python3 check/test_proof.py
 python3 check/test_score_case.py
 python3 check/test_secret_scan.py
