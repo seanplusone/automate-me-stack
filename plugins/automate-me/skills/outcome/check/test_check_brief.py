@@ -14,7 +14,7 @@ from check_brief import check, find_workstreams  # noqa: E402
 FAILS = []
 RAN = []
 
-# done: m6
+# done: m5
 GOOD = """# Brief: t
 
 - Workstream: demo
@@ -86,7 +86,6 @@ PLAN, TAGS, DEFAULT = "Plan first says yes or none needed", "tagged items in the
 UNK, LIST, QS, TRAP = ("every unknown has a question", "Unknowns list matches the slots",
                        "at most 3 questions, each a question", "no bare trap adjective")
 HAS_ID = "every Must-have has an id"
-# done: m6
 VERIFY_BLOCK = GOOD[GOOD.index("- Verify:"):GOOD.index("\n- If stuck:")]
 VERIFY_LISTS = "Verify has Each round and Before merge lists"
 HAS_VERIFY = "every Must-have id has a Verify line"

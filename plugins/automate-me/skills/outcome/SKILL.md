@@ -94,7 +94,7 @@ Once Kind is ui, ask for the design facts file path right away, before filling o
   - Each round:
   - m1: `<command or script path that exits 0 when the rule holds>`
   - Before merge:
-  - m2: `<full command from .automate-me/tests.toml>`
+  - m2: `<full suite command>`
 - If stuck: <stop rule, loop cap, never loosen a must-have without asking, report only>
 - Skills:
   - <skills to call later; none run yet>
@@ -114,9 +114,7 @@ Each Must-haves rule gets an id (`[m1]`) and one Verify line with a backticked c
 
 Verify holds two lists, `Each round:` and `Before merge:`, each with at least one id line. `check_brief.py` prints STOP for a flat Verify list, a missing or empty list, or an id before the first heading.
 
-**Each round** runs after every fix. Its commands run the tests mapped to Done lines and a fast smoke check. Then run every test that `check_test_map.py` prints as `affected:`. If it prints `affected: full suite`, leave that run to `verify:pr`.
-
-**Before merge** runs once when the PR is opened, before it is handed over. This run is `verify:pr`. It uses the `full` command from `.automate-me/tests.toml`, the exact command CI will run later. That check is never skipped because scoped tests can miss config, CSS, and end-to-end changes. A passing CI check from the code host can stand in if it ran the same command. Read the result from the code host with a command such as `gh pr checks`. An agent's report that tests passed never counts.
+**Each round** runs after every fix, with the tests mapped to Done lines and a fast smoke check. **Before merge** runs once, when the PR is opened. That run is verify:pr, the exact command CI will run later. It is never skipped, because scoped tests miss config, CSS and end-to-end changes.
 
 Plan first is the agent's call, never a question for the user. Write `yes: <what the plan shows>` when the work is big, runs many agents, or costs real time or money. Write `none needed` when it is one pass the user can redo cheaply.
 

@@ -33,9 +33,7 @@ The check cannot run the command or know that it passes.
 
 `check/check_test_edits.py` compares the tests-first commit with the working tree. It checks files named `test_*.py`, `*_test.*`, `*.test.*`, or `*.spec.*` and files under `tests` or `__tests__` folders. A fix triggers exit 2 for test file deletion, renaming, type changes, binary edits, nonblank line changes or removals, or an added skip marker. You can add new tests. The script saves the stop and its reasons in the git dir. A human can clear it with `--reset`.
 
-`check/check_test_map.py` maps changed tests to Must-haves through `done: <id>` markers. A marker counts only as a comment at the start of an added line, such as `# done: m3` or `// done: m3`. It prints a `WARNING:` for an unmapped test. A Must-have whose Verify only re-runs unchanged tests counts as proved. For source changes, the `related` key in `.automate-me/tests.toml` at the git root supplies the affected tests. The script never matches tests by file name. If the related command is unavailable or fails, the check falls back to the full suite. The `full` key declares the full-suite command for proof checks. After every fix, run the Each round commands and the affected tests. When the check prints `affected: full suite`, leave that run to Before merge.
-
-Before merge runs `verify:pr` once at PR open, using the declared `full` command. It is the exact command CI will run later. It is never skipped, because scoped tests miss config, CSS and end-to-end changes. With `--proof`, the check flags proof that lacks the declared `full` command. A passing CI check read from the code host may stand in if it ran that same command. An agent's report that tests passed never counts.
+`check/check_test_map.py` maps changed tests to Must-haves through `done: <id>` markers. A marker counts only as a comment at the start of an added line, such as `# done: m3` or `// done: m3`. It prints a `WARNING:` for an unmapped test. A Must-have whose Verify only re-runs unchanged tests counts as proved. For source changes, the `related` key in `.automate-me/tests.toml` at the git root supplies the affected tests. The script never matches tests by file name. If the related command is unavailable or fails, the check falls back to the full suite. The `full` key declares the full-suite command for proof checks.
 
 `check/secret_scan.py` runs gitleaks on staged changes or a commit range and redacts the findings. Exit 0 means clean. Exit 1 allows one cleanup and rerun. Exit 2 means stop and report to the human. The script keeps scan state in the git dir. Use `--install` to add the pre-commit hook. A human can clear the scan state with `--reset`.
 
@@ -87,7 +85,7 @@ Known gaps after blind 2, left as they are because a fix would need another blin
   - Each round:
   - m1: `<command or script path>`
   - Before merge:
-  - m2: `<full command from .automate-me/tests.toml>`
+  - m2: `<full suite command>`
 ...
 - Unknowns:
   - unknown: <question>?

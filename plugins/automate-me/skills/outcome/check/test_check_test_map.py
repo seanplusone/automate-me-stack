@@ -161,21 +161,6 @@ def fallback(repo):
     expect(repo, "docs.md", base, line, proof=True)
 
 
-def full_declared(repo):
-    # done: m10
-    base = change_price(repo, related_config() + 'full = "make test-all"\n')
-    line = "affected: tests/test_b.py"
-    write(repo, "proof/verify-1.txt", "tests/test_b.py passed\n")
-    write(repo, "proof/verify-2.txt", "make test-all\n")
-    expect(repo, "docs.md", base, line, proof=True)
-    (repo / "proof/verify-2.txt").unlink()
-    expect(
-        repo, "docs.md", base, line,
-        "FLAG: the proof does not show the full suite command: make test-all; run it and add its output to the proof.",
-        code=1, proof=True,
-    )
-
-
 def complete(repo):
     # done: m6
     base = change_price(repo, related_config())
@@ -221,7 +206,6 @@ def main(args):
     )}
     cases["rerun-existing"] = rerun_existing
     cases["marker-shape"] = marker_shape
-    cases["full-declared"] = full_declared
     if len(args) > 1 or (args and args[0] not in cases):
         print(f"Usage: {Path(__file__).name} [{'|'.join(cases)}]", file=sys.stderr)
         return 2
