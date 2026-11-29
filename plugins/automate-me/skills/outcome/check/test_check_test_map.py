@@ -177,6 +177,22 @@ def rerun_existing(repo):
     expect(repo, "rerun.md", base, "affected: full suite (no .automate-me/tests.toml)")
 
 
+def marker_shape(repo):
+    # done: m3
+    base = init(repo)
+    write(repo, CART, '# done: m1\nlabel = "done: m99"\nnote = "see the done: marker docs"\n')
+    write(repo, "tests/cart.test.js", '  // done: m3\nit("adds a book", () => {});\n')
+    git(repo, "add", "-A")
+    expect(repo, "docs.md", base)
+    write(repo, "tests/price.test.js", 'it("done: m2 adds a price", () => {});\n')
+    git(repo, "add", "-A")
+    expect(
+        repo, "docs.md", base,
+        "WARNING: tests/price.test.js names no Done id with a done: marker; something may be wrong. "
+        "Add done: <id> for the Must-have it proves.",
+    )
+
+
 def errors(repo):
     # done: m1
     base = init(repo)
@@ -189,6 +205,7 @@ def main(args):
         unmapped, unknown_id, no_proving_test, affected, fallback, complete, errors,
     )}
     cases["rerun-existing"] = rerun_existing
+    cases["marker-shape"] = marker_shape
     if len(args) > 1 or (args and args[0] not in cases):
         print(f"Usage: {Path(__file__).name} [{'|'.join(cases)}]", file=sys.stderr)
         return 2
