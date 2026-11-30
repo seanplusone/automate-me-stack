@@ -46,6 +46,8 @@ python3 "$SKILL_DIR"/../shared/pr_prose.py <base> HEAD --body <body-file>       
 
 It checks every comment and markdown line the change adds, the commit messages and the body, against the `[script]` rules in `../shared/writing-rules.md`. Fix each hit where it lives: a code comment in its source file, then stage it again; a message or body line in its draft. Rewording a commit that already exists rewrites history, so ask first.
 
+It also applies W26 to the body file. Unfenced prose is at most 150 words. Fenced blocks do not count. A Tests first line may be only one line. A Reviewers section fails.
+
 Then read the same lines against the `[judgment]` rules in `../shared/writing-rules.md`, and against the repo's own comment rules when it has them (such as a `CLAUDE.md` or `.claude/rules/` file). The script checks none of those.
 
 ## 5. Confirm once
@@ -68,6 +70,8 @@ Draft all of it, then show it in one message and wait for a yes or edits:
 - The prose check: passed, or each line you changed.
 
 ## 6. Commit, push, open the draft
+
+Before the commit, run `python3 "$SKILL_DIR"/../outcome/check/secret_scan.py` and rerun after one cleanup if it exits 1. On exit 2 (STOP), stop and report to the human.
 
 PRs live on the org repo. Use `base_remote` from the profile when it is set. Otherwise: in a fork checkout `upstream` is the org and `origin` is the fork, so push to `upstream`; with no `upstream` remote, push to `origin`.
 
