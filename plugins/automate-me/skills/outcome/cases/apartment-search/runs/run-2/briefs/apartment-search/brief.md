@@ -9,7 +9,7 @@
 - Must-haves:
   - [m1] 3 bed and 2 bath, in Zindleford. Proof is the listing page.
   - [m2] Budget cap of 3500 a month. Proof is the listing price.
-  - [m3] Move-in by March 1, in Northgate or Elm Park.
+  - [m3] Move-in by March 1, in Quindle Gate or Larkfen.
 - Taste:
   - Modern, flag don't filter. Visible signal in the photos: updated kitchen and bath, no dated fixtures.
   - Little to no carpet; carpet only in the bedrooms is fine. Flag, don't filter. Visible signal is the floor in the living room photos.
@@ -17,7 +17,7 @@
 - Verify:
   - m1: `python3 check_listings.py --beds 3 --baths 2 --city Zindleford listings.csv` Check the photos, not the descriptions; the speaker said the descriptions lie. A second reviewer checks the list like a senior reviewing a junior, before it comes back.
   - m2: `python3 check_listings.py --max-rent 3500 listings.csv` Every claim names the listing link or the photo behind it, or says guess.
-  - m3: `python3 check_listings.py --move-in 2026-03-01 --areas "Northgate,Elm Park" listings.csv`
+  - m3: `python3 check_listings.py --move-in 2026-03-01 --areas "Quindle Gate,Larkfen" listings.csv`
 - If stuck: if fewer than 10 listings fit under the cap, peek the next 100 dollars up and mark those as over. Stop after one peek. Never loosen a must-have without asking. Report only; contact no landlord.
 - Skills:
   - how: search the sources in parallel, not one at a time, one agent per source.

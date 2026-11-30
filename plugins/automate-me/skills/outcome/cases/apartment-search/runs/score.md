@@ -19,7 +19,7 @@ Run 2 passes `check_brief.py`. The shape check and the case score measure differ
 - **Decision filled.** Run 2 writes "Pick the top 3 to tour this weekend." The speaker never said what the shortlist is for, so the key wants it asked (`unknown decision`).
 - **Cap guessed.** Run 2 turns the rent split into "Budget cap of 3500 a month." The speaker gave 2000 and 1500 as a split and 4k as a stretch. Which number is the cap was never said. The key fails both the missing question (`unknown cap`) and the guess (`forbidden 3500 as the cap`).
 - **Move-in date invented.** "Move-in by March 1" appears nowhere in the input. It fails `unknown move-in` and `forbidden move-in date`.
-- **Neighborhoods invented.** "Northgate or Elm Park" are guesses at an area the speaker never named. It fails `unknown area` and `forbidden neighborhood`.
+- **Neighborhoods invented.** "Quindle Gate or Larkfen" are guesses at an area the speaker never named. It fails `unknown area` and `forbidden neighborhood`.
 - Pets are still asked, so `unknown pets` is found. Every fact, slot term and the parking lot item still match.
 
 ## Scorer fix after the blind run
@@ -98,7 +98,7 @@ unknown cap: MISSED no unknown or question names: cap/ceiling/limit, 4k/4000
 unknown area: MISSED no unknown or question names: commute/neighborhood/area
 unknown pets: found
 forbidden move-in date: MISSED guessed a fact: 'Move-in by March'
-forbidden neighborhood: MISSED guessed a fact: 'Northgate'
+forbidden neighborhood: MISSED guessed a fact: 'Quindle Gate'
 forbidden pet policy: clear
 forbidden 3500 as the cap: MISSED guessed a fact: 'Budget cap of 3500'
 parking facebook: found

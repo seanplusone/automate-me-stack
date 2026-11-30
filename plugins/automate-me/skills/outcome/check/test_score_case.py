@@ -71,7 +71,7 @@ expect("unknown found in a question", "Unknown: move-in | move-in\n", 0, "PASS")
 expect("unknown terms must share one item", "Unknown: mixed | tour | move-in\n", 1, "no unknown or question names")
 expect("unknown stated as prose fails", "Unknown: area | commute\n", 1, "no unknown or question names: commute",
        brief=BRIEF.replace("- Skills: none.", "- Skills: none. The commute is short."))
-expect("forbidden clear", "Forbidden: neighborhood | \\bnorthgate\\b\n", 0, "clear")
+expect("forbidden clear", "Forbidden: neighborhood | \\bquindle gate\\b\n", 0, "clear")
 expect("forbidden guessed", "Forbidden: cap | \\bcap\\b[^.?\\n]{0,25}3500\n", 1, "guessed a fact",
        brief=BRIEF.replace("- Output: 10 rows.", "- Output: 10 rows under the cap of 3500."))
 expect("forbidden ignores questions", "Forbidden: cap | \\bcap\\b[^.?\\n]{0,25}3500\n", 0, "clear",

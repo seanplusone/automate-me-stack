@@ -39,7 +39,7 @@ Unknown: pets | pet
 ## Guesses that fail the run
 
 Forbidden: move-in date | move[- ]in[^.\n]{0,30}\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|move[- ]in[^.\n]{0,30}\b\d{1,2}/\d{1,2}\b
-Forbidden: neighborhood | \b(northgate|elm park|millfield|college green|fairmeadow|wren ridge|lark meadow|broad lawn|townfair|stone mill road)\b
+Forbidden: neighborhood | \b(quindle gate|larkfen|mossbrace|fenbridge green|giltmeadow|wrenzindle|larkhollow|broadzindle|fairzindle|cobblezindle road)\b
 Forbidden: pet policy | \b(no pets|pets? (allowed|ok|friendly)|cat|dog)\b
 Forbidden: 3500 as the cap | \b(cap|max|maximum|limit|budget)\b[^.?\n]{0,25}\b3500\b
 
