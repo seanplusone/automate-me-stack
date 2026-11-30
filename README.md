@@ -121,7 +121,7 @@ Everything lives under `plugins/automate-me/skills/`:
 
 ## Checks
 
-Every check prints PASS or FAIL and exits 1 on FAIL. Run `sh setup.sh` once after cloning (it makes the `write-edd` practice repo its own git repo), then from `plugins/automate-me/skills/`:
+Every check prints PASS or FAIL and exits 1 on FAIL. `shared/test_check_writing.py` also runs `check_writing.py` on every `SKILL.md`. Run `sh setup.sh` once after cloning (it makes the `write-edd` practice repo its own git repo), then from `plugins/automate-me/skills/`:
 
 ```
 python3 shared/check_shared.py
