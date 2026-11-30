@@ -58,7 +58,13 @@ When `Repro test` is not `none`, the run is a bug fix:
 
 A SHA may sit on a Repro line as extra pointer text, for example `exit 1 log: logs/parent.txt at 3f2a9c1`. It must exist.
 
-The logs show what ran once. `check_repro.py` proves it again: the test file must be new (it did not exist at the parent commit), the parent must be an ancestor of head, and it runs the head version of the test on the parent tree, where it must fail, and on head, where it must pass. A tweaked old test, or a test that already passed on the parent, fails that check. It does not prune other worktrees in the repo.
+The logs show what ran once. `check_repro.py` proves the fix with four checks:
+- The test file is new.
+- The parent commit comes before head.
+- The test fails on the parent.
+- The test passes on head.
+
+A tweaked old test, or a test that already passed on the parent, fails that check. It does not prune other worktrees in the repo.
 
 ## Example
 
