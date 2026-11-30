@@ -8,6 +8,38 @@ PRD  ->  review-prd  ->  PM answers  ->  write-edd  ->  you approve  ->  impleme
 
 New here? [GUIDE.md](GUIDE.md) says which skill to use when, and what to type.
 
+## How it works
+
+### 1. From an idea to an approved Done
+
+```mermaid
+flowchart TD
+  Idea[Idea]
+  Idea -->|colleague message| Decode[decode-ask]
+  Decode --> Page[One page]
+  Idea -->|too big| Break[breakdown]
+  Break --> Plan[Plan of slices]
+  Plan --> Outcome
+  Idea -->|rough idea| Outcome[outcome]
+  Outcome --> Brief[Brief]
+  Brief --> Checks[Shape and writing checks]
+  Checks --> Show[Show Done]
+  Show --> Yes[You say yes]
+  Yes --> Signed[Signed-off]
+```
+
+- A colleague's message goes to decode-ask first. Nothing runs until you say go on that page.
+- If the idea is too big for one brief, breakdown splits it into at most 8 slices.
+- Each slice can later become its own brief.
+- A rough idea goes to outcome, which writes a brief in the brief-check slots.
+- A draft you already wrote can go straight to brief-check.
+- The shape check and the writing check have to pass before the brief is read back.
+- You see the Done, which is the Must-haves list, plus at most 3 questions.
+- Nothing is built until you say yes to that Done. If the Done changes, you say yes again.
+- Your yes is stored as a Signed-off line on the brief.
+- Unknowns stay as questions. The skill does not guess them.
+- A script checks the Signed-off line exists, but a person checks the build actually waited for the yes.
+
 ## Origin
 
 I built these skills while working as an engineer on a production SaaS product, where they ran on real PRDs, design docs and pull requests. This repo is a generalized copy made for public use:
