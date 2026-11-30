@@ -51,9 +51,9 @@ Read the whole input before writing anything. Put every sentence in one of five 
 | Thinking aloud | Hedged: "maybe", "I think", "kind of" | "maybe reviews later" |
 | Tangent | Off the goal | "the pricing page is a mess too" |
 | Question | Something the speaker asked | "can a dog have two owners?" |
-| Fact | Names, numbers, links, files | "2600", "Riverton", "the PRD in the shared folder" |
+| Fact | Names, numbers, links, files | "2000", "Zindleford", "the PRD in the shared folder" |
 
-Keep the speaker's own words for every number and name. Never round, convert or "fix" them. If they said "5k", write "5k". If they gave two numbers, do not add them up and call the sum a limit.
+Keep the speaker's own words for every number and name. Never round, convert or "fix" them. If they said "4k", write "4k". If they gave two numbers, do not add them up and call the sum a limit.
 
 How each pile lands in the brief:
 
@@ -62,7 +62,7 @@ How each pile lands in the brief:
 - **Thinking aloud.** If the work can start on it and a wrong guess is cheap to fix, keep it as an item and end it with "(hedged, confirm)". If the answer changes the shape of the work (a table, a cap, the scope), it becomes an unknown. It is never a plain must-have.
 - **Tangent.** It goes to the Parking lot and is not acted on.
 - **Question the agent can answer by looking.** Examples are "does the PRD cover annual plans?" or "why does an index help?". It becomes a Must-haves item `investigate: <question>`.
-- **Question only the user can answer.** Examples are "can a dog have two owners?" or "is 5k the cap?". It becomes an unknown.
+- **Question only the user can answer.** Examples are "can a dog have two owners?" or "is 4k the cap?". It becomes an unknown.
 - **Exclusion.** "Not now" or "skip X" becomes a Must-haves item `out of scope: <X>`. If it is an idea for later ("maybe later"), it also goes to the Parking lot so it is not lost.
 - **Process ask.** "Do them in parallel", "one agent per source" or "have someone double check" each have a slot. How the work is split goes in Skills as `how: <...>`. A second checker goes in Verify. "Report only" goes in If stuck.
 
@@ -190,4 +190,4 @@ When a run teaches something, offer once to save it. Examples are a filter that 
 
 ## Why
 
-A spoken idea holds the goal, but the limits come out half-said ("we can go up to 5k if it's really good"). The tangents sound as firm as the decisions. An agent handed the raw ramble guesses the missing limits and acts on the tangents. Sorting first, then marking gaps as questions, makes the user's answers the only source for what was left unsaid.
+A spoken idea holds the goal, but the limits come out half-said ("we can go up to 4k if it's really good"). The tangents sound as firm as the decisions. An agent handed the raw ramble guesses the missing limits and acts on the tangents. Sorting first, then marking gaps as questions, makes the user's answers the only source for what was left unsaid.

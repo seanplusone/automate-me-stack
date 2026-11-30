@@ -107,7 +107,7 @@ A term (in Slot, Any, Unknown and Parking lines) matches at the start of a word.
 
 | Line | Passes when |
 |---|---|
-| `Fact: <term>` | the term appears in the brief as written. A term that starts or ends with a letter or digit must not run into another one. So `10` does not match `100`, and `2600` does not match `2,600`. |
+| `Fact: <term>` | the term appears in the brief as written. A term that starts or ends with a letter or digit must not run into another one. So `10` does not match `100`, and `2000` does not match `2,000`. |
 | `Slot: <Label> \| <term> \| ...` | that slot's items, joined, hold every term. |
 | `Any: <id> \| <term> \| ...` | the brief holds every term, in any slot. Use it when the slot is a fair judgment call, such as where a tool is named. |
 | `Unknown: <id> \| <term> \| ...` | one unknown marker or one numbered question holds every term. The gap was asked, not guessed. |
