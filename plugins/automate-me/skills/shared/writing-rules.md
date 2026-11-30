@@ -148,7 +148,7 @@ If the purpose question from `shared/rules/prd-basics.json` is asked, it comes f
 
 ## When writing a skill
 
-Follow `shared/playbooks/write-a-skill.md`. Run `python3 shared/check_writing.py` on the new or edited `SKILL.md`, and stop if it fails.
+Follow `shared/playbooks/write-a-skill.md`. Run `python3 "$SKILL_DIR"/../shared/check_writing.py` on the new or edited `SKILL.md`, and stop if it fails.
 
 ## How a rule gets added
 
