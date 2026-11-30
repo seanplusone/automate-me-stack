@@ -61,6 +61,15 @@ If a sentence cannot become a fact, a number or an instruction, cut it.
 - Bad: "If an admin saves a record while the pull is running and the other system has a newer edit, the app may keep the older version, which then gets sent back."
 - Good: "An admin saves while the pull is running. The other system has a newer edit. The app may keep the older version and send it back."
 
+**W27. Conditions go in a list.** [script]
+A sentence fails when it joins 3 or more conditions with commas and "and" or "or". Count must, must not, never and always. Three or more of those words in that sentence fail it. Use a bullet or numbered list.
+- Bad: "The test file must be new, the parent must come before head, and the test must fail on the parent, and it must pass on head."
+- Good:
+  - The test file is new.
+  - The parent comes before head.
+  - The test fails on the parent.
+  - The test passes on head.
+
 **W10. Name who does it.** [judgment] (unslop 29)
 - Bad: "Changes are sent to the other system."
 - Good: "The app sends changes to the other system."
@@ -135,6 +144,11 @@ Do not assume the answer.
 
 **W16. Purpose first.** [script]
 If the purpose question from `shared/rules/prd-basics.json` is asked, it comes first among the questions, word for word. It is not asked when the PRD states the customer problem.
+
+
+## When writing a skill
+
+Follow `shared/playbooks/write-a-skill.md`. Run `python3 shared/check_writing.py` on the new or edited `SKILL.md`, and stop if it fails.
 
 ## How a rule gets added
 
