@@ -15,6 +15,7 @@ FAILS = []
 RAN = []
 
 # done: m5
+# done: m1
 GOOD = """# Brief: t
 
 - Workstream: demo
@@ -22,7 +23,7 @@ GOOD = """# Brief: t
 - Plan first: none needed
 - Goal: Find 10 listings.
 - Decision: unknown: Tour or apply?
-- Context: The couple pays 2600.
+- Context: The couple pays 2000.
 - Must-haves:
   - [m1] 3 bed. Proof is the listing.
   - [merge] The listings pass the final checks.

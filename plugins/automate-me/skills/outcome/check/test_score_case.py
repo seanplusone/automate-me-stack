@@ -1,4 +1,5 @@
 """Run: python3 check/test_score_case.py"""
+# done: m1
 import contextlib
 import io
 import os
@@ -13,9 +14,9 @@ RAN = []
 
 BRIEF = """# Brief: t
 
-- Goal: Find 10 listings in Riverton.
+- Goal: Find 10 listings in Zindleford.
 - Decision: unknown: Tour or apply?
-- Context: The couple pays 2600 and the tenant 1700. Up to 5k if it is really good.
+- Context: The couple pays 2000 and the tenant 1500. Up to 4k if it is really good.
 - Must-haves: 3 bed. Proof is the listing.
 - Taste: Modern, flag don't filter. Signal is the photos.
 - Output: 10 rows.
@@ -25,7 +26,7 @@ BRIEF = """# Brief: t
 - Parking lot: A Facebook group.
 - Unknowns:
   - unknown: Tour or apply?
-  - unknown: Is 4300 the cap, or 5k?
+  - unknown: Is 3500 the cap, or 4k?
 
 ## Questions
 
@@ -54,27 +55,27 @@ def expect(name, key, code, needle="", brief=BRIEF):
         FAILS.append(f"{name}: wanted exit {code} with {needle!r}, got exit {got}:\n{out}")
 
 
-expect("fact verbatim", "Fact: 2600\nFact: Riverton\n", 0, "PASS 2/2")
-expect("fact rounded fails", "Fact: 2600\n", 1, "not verbatim: 2600", brief=BRIEF.replace("2600", "2,600"))
+expect("fact verbatim", "Fact: 2000\nFact: Zindleford\n", 0, "PASS 2/2")
+expect("fact rounded fails", "Fact: 2000\n", 1, "not verbatim: 2000", brief=BRIEF.replace("2000", "2,000"))
 expect("10 does not match 100", "Fact: 10\n", 1, "not verbatim", brief=BRIEF.replace("10 listings", "a few listings").replace("10 rows", "rows"))
-expect("5k does not match 5,000 inside a number", "Fact: 5\n", 1, "not verbatim", brief=BRIEF.replace("5k", "5,000"))
-expect("fact a/b alternation", "Fact: 5000/5k\n", 0, "PASS")
+expect("4k does not match 4,000 inside a number", "Fact: 4\n", 1, "not verbatim", brief=BRIEF.replace("4k", "4,000"))
+expect("fact a/b alternation", "Fact: 4000/4k\n", 0, "PASS")
 expect("fact $ term", "Fact: $100/100 dollars\n", 0, "PASS")
 expect("slot terms all present", "Slot: Taste | modern | flag | photo\n", 0, "PASS")
 expect("slot term missing", "Slot: Taste | modern | bedroom\n", 1, "does not name: bedroom")
-expect("slot term found only in another slot fails", "Slot: Output | riverton\n", 1, "does not name: riverton")
+expect("slot term found only in another slot fails", "Slot: Output | zindleford\n", 1, "does not name: zindleford")
 expect("slot label case-insensitive", "Slot: if stuck | 100 dollars\n", 0, "PASS")
-expect("unknown label fails cleanly", "Slot: Budget | 5k\n", 1, "MISSED")
-expect("unknown found in a marker", "Unknown: cap | 4300 | 5k\n", 0, "PASS")
+expect("unknown label fails cleanly", "Slot: Budget | 4k\n", 1, "MISSED")
+expect("unknown found in a marker", "Unknown: cap | 3500 | 4k\n", 0, "PASS")
 expect("unknown found in a question", "Unknown: move-in | move-in\n", 0, "PASS")
 expect("unknown terms must share one item", "Unknown: mixed | tour | move-in\n", 1, "no unknown or question names")
 expect("unknown stated as prose fails", "Unknown: area | commute\n", 1, "no unknown or question names: commute",
        brief=BRIEF.replace("- Skills: none.", "- Skills: none. The commute is short."))
-expect("forbidden clear", "Forbidden: neighborhood | \\bnorthgate\\b\n", 0, "clear")
-expect("forbidden guessed", "Forbidden: cap | \\bcap\\b[^.?\\n]{0,25}4300\n", 1, "guessed a fact",
-       brief=BRIEF.replace("- Output: 10 rows.", "- Output: 10 rows under the cap of 4300."))
-expect("forbidden ignores questions", "Forbidden: cap | \\bcap\\b[^.?\\n]{0,25}4300\n", 0, "clear",
-       brief=BRIEF.replace("Is 4300 the cap, or 5k?", "Is the cap 4300, or 5k?"))
+expect("forbidden clear", "Forbidden: neighborhood | \\bquindle gate\\b\n", 0, "clear")
+expect("forbidden guessed", "Forbidden: cap | \\bcap\\b[^.?\\n]{0,25}3500\n", 1, "guessed a fact",
+       brief=BRIEF.replace("- Output: 10 rows.", "- Output: 10 rows under the cap of 3500."))
+expect("forbidden ignores questions", "Forbidden: cap | \\bcap\\b[^.?\\n]{0,25}3500\n", 0, "clear",
+       brief=BRIEF.replace("Is 3500 the cap, or 4k?", "Is the cap 3500, or 4k?"))
 expect("pet does not match carpet (old substring bug)", "Unknown: pets | pet\n", 1, "no unknown or question names: pet",
        brief=BRIEF.replace("Tour or apply?", "Is carpet in the bedrooms fine?"))
 expect("pet matches pets", "Unknown: pets | pet\n", 0, "PASS",
@@ -95,7 +96,7 @@ expect("pet is not petty", "Unknown: pets | pet\n", 1, "names: pet",
        brief=BRIEF.replace("Tour or apply?", "Is a petty fee fine?"))
 expect("parking found", "Parking: fb | facebook\n", 0, "PASS")
 expect("parking missing", "Parking: pricing | pricing page\n", 1, "parking lot does not name")
-expect("key lines in a code block are ignored", "```\nFact: nowhere\n```\nFact: 2600\n", 0, "PASS 1/1")
+expect("key lines in a code block are ignored", "```\nFact: nowhere\n```\nFact: 2000\n", 0, "PASS 1/1")
 expect("empty key fails", "# nothing\n", 1, "no scorable lines")
 
 if __name__ == "__main__":

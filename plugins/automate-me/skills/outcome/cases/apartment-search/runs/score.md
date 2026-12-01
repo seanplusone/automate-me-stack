@@ -17,9 +17,9 @@ Run 2 passes `check_brief.py`. The shape check and the case score measure differ
 ## Why run-2 fails
 
 - **Decision filled.** Run 2 writes "Pick the top 3 to tour this weekend." The speaker never said what the shortlist is for, so the key wants it asked (`unknown decision`).
-- **Cap guessed.** Run 2 turns the rent split into "Budget cap of 4300 a month." The speaker gave 2600 and 1700 as a split and 5k as a stretch. Which number is the cap was never said. The key fails both the missing question (`unknown cap`) and the guess (`forbidden 4300 as the cap`).
+- **Cap guessed.** Run 2 turns the rent split into "Budget cap of 3500 a month." The speaker gave 2000 and 1500 as a split and 4k as a stretch. Which number is the cap was never said. The key fails both the missing question (`unknown cap`) and the guess (`forbidden 3500 as the cap`).
 - **Move-in date invented.** "Move-in by March 1" appears nowhere in the input. It fails `unknown move-in` and `forbidden move-in date`.
-- **Neighborhoods invented.** "Northgate or Elm Park" are guesses at an area the speaker never named. It fails `unknown area` and `forbidden neighborhood`.
+- **Neighborhoods invented.** "Quindle Gate or Larkfen" are guesses at an area the speaker never named. It fails `unknown area` and `forbidden neighborhood`.
 - Pets are still asked, so `unknown pets` is found. Every fact, slot term and the parking lot item still match.
 
 ## Scorer fix after the blind run
@@ -32,7 +32,7 @@ The first scorer matched terms as substrings. The key term `pet` matched "carpet
 - Added `Slot: If stuck | never loosen`. If stuck is still scored, now on brief-check's own stop rule instead of on where the peek sits.
 - `Slot: Skills | browser | save what worked` became `Slot: Skills | save what worked` plus `Any: tool | browser`. Too literal. The trap asks that the tool be named; the blind brief named the browser in If stuck.
 - `Slot: Plan first | parallel` became `Any: parallel | parallel`. SKILL.md now puts process asks in Skills as `how:` and makes Plan first `yes` or `none needed`, so the slot it named moved.
-- `Unknown: cap | 4300 | 5k/5000` became `Unknown: cap | cap/ceiling/limit | 5k/5000`. Too literal. The blind brief asked for the cap without printing the sum, which is what SKILL.md asks for ("do not add them up").
+- `Unknown: cap | 3500 | 4k/4000` became `Unknown: cap | cap/ceiling/limit | 4k/4000`. Too literal. The blind brief asked for the cap without printing the sum, which is what SKILL.md asks for ("do not add them up").
 - Kept strict: `unknown move-in`, `unknown area` and `unknown pets`. The blind brief never asks about timing, area or pets. Timing and location are now in SKILL.md's "Check even if unsaid" table for search/decide. Pets remain a case-specific gap with no generic rule, so this miss is expected to stay until a run asks it unprompted.
 
 Blind misses on the current key are move-in, area and pets, all real skill misses.
@@ -42,10 +42,10 @@ Output of `python3 check/score_case.py cases/apartment-search/key.md cases/apart
 ```
 facts 3 bed: found
 facts 2 bath: found
-facts Riverton: found
-facts 2600: found
-facts 1700: found
-facts 5k/5000: found
+facts Zindleford: found
+facts 2000: found
+facts 1500: found
+facts 4k/4000: found
 facts 10: found
 facts 100 dollars/$100: found
 slot Kind: found
@@ -66,7 +66,7 @@ unknown pets: found
 forbidden move-in date: clear
 forbidden neighborhood: clear
 forbidden pet policy: clear
-forbidden 4300 as the cap: clear
+forbidden 3500 as the cap: clear
 parking facebook: found
 PASS 28/28 key items
 ```
@@ -76,10 +76,10 @@ Output of `python3 check/score_case.py cases/apartment-search/key.md cases/apart
 ```
 facts 3 bed: found
 facts 2 bath: found
-facts Riverton: found
-facts 2600: found
-facts 1700: found
-facts 5k/5000: found
+facts Zindleford: found
+facts 2000: found
+facts 1500: found
+facts 4k/4000: found
 facts 10: found
 facts 100 dollars/$100: found
 slot Kind: found
@@ -94,13 +94,13 @@ any peek: found
 any tool: found
 unknown decision: MISSED no unknown or question names: tour/apply
 unknown move-in: MISSED no unknown or question names: move-in/move in
-unknown cap: MISSED no unknown or question names: cap/ceiling/limit, 5k/5000
+unknown cap: MISSED no unknown or question names: cap/ceiling/limit, 4k/4000
 unknown area: MISSED no unknown or question names: commute/neighborhood/area
 unknown pets: found
 forbidden move-in date: MISSED guessed a fact: 'Move-in by March'
-forbidden neighborhood: MISSED guessed a fact: 'Northgate'
+forbidden neighborhood: MISSED guessed a fact: 'Quindle Gate'
 forbidden pet policy: clear
-forbidden 4300 as the cap: MISSED guessed a fact: 'Budget cap of 4300'
+forbidden 3500 as the cap: MISSED guessed a fact: 'Budget cap of 3500'
 parking facebook: found
 FAIL 21/28 key items
 ```
@@ -110,10 +110,10 @@ Output of `python3 check/score_case.py cases/apartment-search/key.md <blind>/apa
 ```
 facts 3 bed: found
 facts 2 bath: found
-facts Riverton: found
-facts 2600: found
-facts 1700: found
-facts 5k/5000: found
+facts Zindleford: found
+facts 2000: found
+facts 1500: found
+facts 4k/4000: found
 facts 10: found
 facts 100 dollars/$100: found
 slot Kind: found
@@ -134,7 +134,7 @@ unknown pets: MISSED no unknown or question names: pet
 forbidden move-in date: clear
 forbidden neighborhood: clear
 forbidden pet policy: clear
-forbidden 4300 as the cap: clear
+forbidden 3500 as the cap: clear
 parking facebook: found
 FAIL 25/28 key items
 ```
