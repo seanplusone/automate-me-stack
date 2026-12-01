@@ -4,6 +4,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import tomllib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -170,11 +171,45 @@ def test_synthetic_fixtures(repo):
         raise AssertionError("; ".join(bad))
 
 
+
+def test_default_non_review_roles_use_neon(repo):
+    # done: m1, m2, m3
+    path = HERE.parent / "references/default-role-map.toml"
+    data = tomllib.loads(path.read_text())
+    roles = data["roles"]
+    problems = []
+    for role in ("build", "build-hard", "helper"):
+        used = [roles[role]["default"], *roles[role].get("options", [])]
+        bad = [name for name in used if name != "neon"]
+        if bad:
+            problems.append(f"{role} names non-neon model(s) {bad!r}")
+    review = roles["review"]
+    if review["default"] not in {"opus", "sonnet"}:
+        problems.append(f"review default should be opus or sonnet, got {review['default']!r}")
+    options = review.get("options", [])
+    if not options or options[0] != "sol":
+        problems.append(f"review first option should be sol, got {options!r}")
+
+    plan_shape = (HERE.parents[1] / "breakdown/references/plan-shape.md").read_text()
+    models = re.findall(r'"model":\s*"([^"]+)"', plan_shape)
+    allowed = {"build", "build-hard", "review", "helper"}
+    bad_models = [name for name in models if name not in allowed]
+    if bad_models:
+        problems.append(f"plan-shape names product model(s) {bad_models!r}; use a role name")
+
+    rules = (HERE.parents[1] / "working-rules/SKILL.md").read_text()
+    if re.search(r"Use Codex only when the user asks", rules):
+        problems.append("working-rules still reserves Codex for a user request")
+    if problems:
+        raise AssertionError("; ".join(problems))
+
+
 if __name__ == "__main__":
     cases = (
         test_example_map, test_missing_role_or_default, test_reviewer_diversity,
         test_light_model, test_helper_edits, test_layer_precedence, test_env_lookup,
         test_unknown_role, test_broken_toml, test_synthetic_fixtures,
+        test_default_non_review_roles_use_neon,
     )
     for case in cases:
         try:
