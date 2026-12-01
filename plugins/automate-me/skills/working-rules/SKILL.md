@@ -88,4 +88,4 @@ The argument after `working-rules` picks what to do. A ticket is a key in the pr
 - Run independent work in parallel agents. Give them file paths, not pasted text.
 - Pick model and effort per role. When pstack is installed and `~/.claude/rules/pstack-models.md` exists, take them from it. Say which you used when asked.
 - Every subagent brief says: never edit, stash or check out in the repo's main checkout, only in the ticket's worktree. Write any command-line flags literally, never from a shell variable.
-- Use Codex only when the user asks for it.
+- The second review uses the review role's first option. A model never reviews its own diff.
