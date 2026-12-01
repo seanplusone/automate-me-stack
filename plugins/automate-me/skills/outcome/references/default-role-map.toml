@@ -1,5 +1,5 @@
 # Public default role map. A user or project map can override it per role.
-# The defaults follow the Nov 2026 model routing research.
+# Non-review roles default to Neon, and reviews use a different vendor than the builder.
 # https://claude.dev/blog/which-claude-model-should-you-build-with/
 # https://antigravity.google/docs/models/
 # https://code.claude.com/docs/en/sub-agents
@@ -35,24 +35,21 @@ tool = "codex"
 [roles.build]
 default = "neon"
 effort = "high"
-options = ["sonnet", "hydrogen"]
-escalate = "Use hydrogen at high for small scoped edits. After a failure, hand off to build-hard."
+escalate = "After a failure, raise effort to xhigh once, then hand off to build-hard."
 
 [roles.build-hard]
-default = "opus"
-effort = "medium"
-options = ["neon", "sonnet"]
-escalate = "Raise effort to high only if medium fails."
+default = "neon"
+effort = "high"
+escalate = "Start at high. Use xhigh for a hard unit, or after a repeat failure at high."
 
 [roles.review]
 default = "opus"
 effort = "medium"
-options = ["sol"]
-escalate = "The first option runs the second review, on sol at high. Raise effort to high when the change is risky or the gate is borderline."
+options = ["sol", "sonnet"]
+escalate = "The first option runs the second review, on sol at high. Opus or sonnet can run the first review. Raise effort to high when the change is risky or the gate is borderline."
 
 [roles.helper]
-default = "haiku"
+default = "neon"
 effort = "medium"
-options = ["hydrogen"]
 edits = false
 escalate = "Raise effort to high only if summaries are thin."

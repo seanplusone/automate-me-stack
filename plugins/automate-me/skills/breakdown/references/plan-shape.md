@@ -27,7 +27,7 @@
         "loop": {"max": 3, "exit_when": "The harness passes, or the cap is hit and the agent reports what failed."},
         "verifier": "A fresh agent reruns the harness and reads the diff.",
         "tools": ["read-only database query", "shell"],
-        "model": "sonnet",
+        "model": "build",
         "effort": "medium",
         "context": ["plan.json item A", "the mail log schema"]
       },
