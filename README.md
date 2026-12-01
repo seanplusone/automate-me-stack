@@ -8,6 +8,26 @@ PRD  ->  review-prd  ->  PM answers  ->  write-edd  ->  you approve  ->  impleme
 
 New here? [GUIDE.md](GUIDE.md) says which skill to use when, and what to type.
 
+## How it works
+
+### 1. From an idea to an approved Done
+
+```mermaid
+flowchart TD
+  Idea[Idea] --> Brief[Brief]
+  Brief --> Checks[Checks]
+  Checks --> Approve[You approve Done]
+  Approve --> Build[Build]
+```
+
+A rough idea becomes a brief. Checks have to pass before you see the Done. Nothing is built until you approve that Done.
+
+- A colleague's message goes to decode-ask first.
+- If the idea is too big for one brief, breakdown splits it into at most 8 slices.
+- A rough idea goes to outcome, which writes a brief in the brief-check slots.
+- A draft you already wrote can go straight to brief-check.
+- A script checks the Signed-off line exists, but a person checks the build actually waited for the yes.
+
 ## Origin
 
 I built these skills while working as an engineer on a production SaaS product, where they ran on real PRDs, design docs and pull requests. This repo is a generalized copy made for public use:
