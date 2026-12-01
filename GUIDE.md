@@ -7,6 +7,8 @@ Find where you are in the work, then type the command. Every skill drafts for yo
 | You want to | Type | You get |
 |---|---|---|
 | Turn a rough idea into a prompt | `/automate-me:outcome` | Your ramble sorted into a one-line-per-slot brief, with at most 3 questions only you can answer. Nothing runs until you say yes. |
+| Check a draft prompt before running it | `/automate-me:brief-check` | Your prompt scored on six slots, with traps flagged. Mechanical gaps are fixed; gaps only you can answer stop and ask first. |
+| Unpack a colleague's ask | `/automate-me:decode-ask` | One short page with what they want decided, each claim, each proposal, and each test. Nothing runs until you say go. |
 | Set the project up | `/automate-me:setup` | Your databases, tracker, test commands and local app detected and confirmed, then written to `.claude/`. Run it again to change anything. |
 | Check a page's colors | `/automate-me:check-palette <url or page.html>` | One line for each large background that is beige or off your palette, then OK or FAIL. It needs Python Playwright with Chromium and no project setup. |
 

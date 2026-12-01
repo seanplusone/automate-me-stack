@@ -28,6 +28,53 @@ A rough idea becomes a brief. Checks have to pass before you see the Done. Nothi
 - A draft you already wrote can go straight to brief-check.
 - A script checks the Signed-off line exists, but a person checks the build actually waited for the yes.
 
+### 2. Build
+
+```mermaid
+flowchart TD
+  Tests[Tests first] --> Build[Build]
+  Build --> Proof[Proof]
+```
+
+Failing tests land before the code. Then the build makes them pass. Proof runs at the end and has to pass before the run moves on.
+
+- Failing tests land first, so each check proves it can catch a miss.
+- The build runs next and edits only what the brief asks for.
+- Proof runs every Verify command from the brief and must pass before moving on.
+- Words alone do not count as proof.
+
+### 3. Checks
+
+```mermaid
+flowchart TD
+  Suite[Full suite] --> Unslop[Unslop]
+  Unslop --> Scans[Safety and secret scans]
+```
+
+After proof passes, the branch goes through three gates. The full suite, the writing check, and safety and secret scans all run before a PR goes out.
+
+- The full suite runs every test and skill check in the repo.
+- The writing check (unslop) fails long sentences, filler words, long dashes, and arrows in prose.
+- Safety and secret scans check the diff for secrets, private paths, and unsafe edits.
+- Every gate has to pass before the PR goes out.
+
+### 4. Review and merge
+
+```mermaid
+flowchart TD
+  Main[Main review] --> Second[Second review]
+  Second --> Draft[Draft PR]
+  Draft --> Approve[You approve the merge]
+```
+
+Two different models review the diff before it reaches you. The change opens as a draft PR, and nothing merges without your yes.
+
+- Main review runs on Opus or Sonnet.
+- Second review runs on Codex.
+- No model reviews its own diff.
+- The PR opens as a draft, never marked ready on its own.
+- Nothing is merged without your yes.
+
 ## Origin
 
 I built these skills while working as an engineer on a production SaaS product, where they ran on real PRDs, design docs and pull requests. This repo is a generalized copy made for public use:
