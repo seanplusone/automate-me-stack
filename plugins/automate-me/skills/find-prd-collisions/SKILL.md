@@ -1,15 +1,15 @@
 ---
 name: find-prd-collisions
-description: After a review-prd-light run, find PRD points that contradict each other and user scenarios that no point covers. Use when the user says "check this PRD for collisions", "what scenarios are missing", or after a PRD review.
+description: After a review-prd light pass or a full review-prd run, find PRD points that contradict each other and user scenarios that no point covers. Use when the user says "check this PRD for collisions", "what scenarios are missing", or after a PRD review.
 ---
 
 # PRD collisions
 
-review-prd-light checks each point on its own. This skill checks points against each other, and looks for scenarios that fall between them. Do not design anything. Do not decide behavior.
+The review checks each point on its own. This skill checks points against each other, and looks for scenarios that fall between them. Do not design anything. Do not decide behavior.
 
 ## Step 1. Load the points
 
-Use the numbered points from the review-prd-light output, or from `out/map.txt` when review-prd calls this skill. Keep their numbers. If there is neither, run review-prd-light's Step 1 first.
+Use the numbered points from the review-prd light pass, or from `out/map.txt` when review-prd calls this skill. Keep their numbers. If there is neither, run the light pass's first step in review-prd first.
 
 Check. Every point has its number and a word-for-word quote from the PRD.
 
@@ -54,9 +54,9 @@ Check. Every "not covered" cites at least one point number. No scenario uses a w
 
 ## Step 5. Drop repeats and sort owners
 
-If a finding is already in the review-prd-light gap list (or review-prd's `out/gaps.txt`), mark it "already in review, gap N" and leave it out of the new lists.
+If a finding is already in the light pass gap list (or review-prd's `out/gaps.txt`), mark it "already in review, gap N" and leave it out of the new lists.
 
-Sort the rest with the same owners as review-prd-light:
+Sort the rest with the same owners as the review:
 
 - **PM.** A product decision. Most contradictions land here.
 - **Engineer.** A technical call for the design doc.
@@ -68,7 +68,7 @@ Check. Every finding has an owner. No PM question names storage, servers, APIs, 
 
 ## Step 6. Write the output
 
-Use the same headings as the review-prd-light output, so both lists merge into one. If the review output is in the same file, add your items under its headings, marked "(collision)", instead of writing a second set.
+Use the same headings as the light pass output, so both lists merge into one. If the review output is in the same file, add your items under its headings, marked "(collision)", instead of writing a second set.
 
 1. **Questions for the PM.** Write them in `../shared/voices/pm.md`. Each numbered question asks for one decision, ends in "?", cites its point numbers, and names a person, a moment and a choice. Follow-ups go under it as lettered sub-questions, at most 3. At most 15 numbered questions across both skills.
 2. **For the design doc.** The Engineer findings, one line each, with point numbers.

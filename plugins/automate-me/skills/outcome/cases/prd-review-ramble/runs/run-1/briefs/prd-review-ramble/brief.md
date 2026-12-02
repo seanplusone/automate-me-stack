@@ -24,7 +24,7 @@
   - m1: `python3 check_prd_coverage.py docs/prd/pause-subscription.md questions.md` Every gap names the PRD section or line behind it, or says guess.
   - m2: `python3 check_questions.py --no-proposed-answer questions.md`
 - If stuck: If the PRD cannot be found, stop and ask for the link. Report only: draft the questions, change nothing in the PRD, message no one.
-- Skills: review-prd for the gaps and PM questions, or review-prd-light for a lighter pass. None runs yet.
+- Skills: review-prd for the gaps and PM questions, or its light pass for a quicker one. None runs yet.
 - Parking lot:
   - The pricing page toggle between monthly and yearly. A separate task.
 - Unknowns:
