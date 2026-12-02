@@ -28,10 +28,7 @@ def _parse_optional_int(value):
     if isinstance(value, int):
         return value, True
     if isinstance(value, str) and _INT_RE.fullmatch(value):
-        try:
-            return int(value), True
-        except ValueError:
-            return None, False
+        return int(value), True
     return None, False
 
 
@@ -72,6 +69,8 @@ def main():
             offset, ok_offset = _parse_optional_int(tool_input.get("offset"))
             limit, ok_limit = _parse_optional_int(tool_input.get("limit"))
             if not ok_offset or not ok_limit:
+                return 0
+            if (offset is not None and offset < 0) or (limit is not None and limit < 0):
                 return 0
             if limit is None:
                 limit = DEFAULT_READ_LIMIT
