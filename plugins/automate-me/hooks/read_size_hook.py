@@ -5,6 +5,7 @@ other tools.
 """
 import json
 import os
+import re
 import sys
 
 SHARED = os.path.abspath(
@@ -16,6 +17,7 @@ if SHARED not in sys.path:
 from check_read_size import check_file, check_output  # noqa: E402
 
 DEFAULT_READ_LIMIT = 2000
+_INT_RE = re.compile(r"-?[0-9]+")
 
 
 def _parse_optional_int(value):
@@ -23,10 +25,14 @@ def _parse_optional_int(value):
         return None, True
     if isinstance(value, bool):
         return None, False
-    try:
-        return int(value), True
-    except (TypeError, ValueError):
-        return None, False
+    if isinstance(value, int):
+        return value, True
+    if isinstance(value, str) and _INT_RE.fullmatch(value):
+        try:
+            return int(value), True
+        except ValueError:
+            return None, False
+    return None, False
 
 
 def _extract_response_text(response):
