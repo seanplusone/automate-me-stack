@@ -1,6 +1,6 @@
 ---
 name: outcome
-description: Turn a rough idea, often a spoken ramble or a voice transcript, into a brief an agent can run. Sorts what was said into decisions, thinking aloud, tangents, questions and facts. Then it fills brief-check's slots and marks every gap unknown with the one question that fills it. It reads the brief back with at most 3 questions. Nothing runs until the user says yes. Use for /outcome, "here's a rough idea", "I'm just thinking out loud", or a long unstructured message about building, reviewing, designing, learning or deciding something. When a message looks like a ramble, offer it in one line first.
+description: Turn a rough idea, often a spoken ramble or a voice transcript, into a brief an agent can run. Sorts what was said into decisions, thinking aloud, tangents, questions and facts. Then it fills the slots in references/slots.md and marks every gap unknown with the one question that fills it. It reads the brief back with at most 3 questions. Nothing runs from a ramble until the user says yes. It also checks and tightens a draft prompt before an agent runs it. Use for /outcome, "here's a rough idea", "I'm just thinking out loud", or a long unstructured message about building, reviewing, designing, learning or deciding something. When a message looks like a ramble, offer it in one line first.
 ---
 
 # Outcome
@@ -13,7 +13,11 @@ Voice is only how the text arrives. The skill works on the transcript, typos and
 
 ## When to offer it
 
-The user can type `/automate-me:outcome`. A message may be a long ramble with no clear ask. Then offer it in one line: "Want me to turn this into a brief first?" Without a yes, answer the message as usual. With a yes, the skill shows the read-back and stops there. Nothing else runs until the user says yes to the brief.
+The user can type `/automate-me:outcome`. They can also type `/automate-me:outcome` with a draft prompt they already wrote. A message may be a long ramble with no clear ask. Then offer it in one line: "Want me to turn this into a brief first?" Without a yes, answer the message as usual. With a yes, the skill shows the read-back and stops there. Nothing else runs until the user says yes to the brief.
+
+## A draft prompt you already wrote
+
+If the user hands over a draft prompt instead of a ramble, skip the sort in step 1. If the task is small, quick and easy to redo (a typo fix, a one-line change, a quick lookup), say "Fine as is" and run it. Otherwise score the draft with references/slots.md, fix the mechanical gaps, ask only what the user must answer, then show the fixed prompt and run it. Never fill a gap only the user can fill with a guess. This is the one case that runs without a read-back, because the user wrote the prompt and asked for it to run. A ramble still waits for a yes.
 
 ## Kinds of rough idea
 
@@ -68,7 +72,7 @@ How each pile lands in the brief:
 
 ## 2. Fill the brief
 
-Use the slots defined in [brief-check](../brief-check/SKILL.md), Step 1. Read them there; this skill does not restate them. The brief adds five slots of its own: Workstream, Kind, Skills, Parking lot and Unknowns. Decision is split out of Goal so it can be marked unknown on its own line.
+Use the slots in [references/slots.md](references/slots.md), under Score the slots. Read them there; this skill does not restate them. The brief adds five slots of its own: Workstream, Kind, Skills, Parking lot and Unknowns. Decision is split out of Goal so it can be marked unknown on its own line.
 
 Ask for the workstream first, before filling other slots. The workstream question comes before the read-back and does not count toward its 3-question cap. From the current folder, look for `briefs/WORKSTREAMS` in that folder and in each parent, and offer the names in the first list you find. Lines starting with `#` are comments and are not offered as names. If no list is found, ask the user before creating `briefs/WORKSTREAMS`, and never create that file on your own. Then write the brief yourself to `<that-briefs-folder>/<workstream>/<feature>.md`, beside the list, one line per slot. Do not leave the path for the caller to invent. Use the labels exactly as the template shows them. A note in brackets after a label, as in `- Taste (flag, don't filter):`, is allowed. Workstream is required, and every other slot except Kind is required.
 
@@ -118,7 +122,7 @@ Verify holds two lists, `Each round:` and `Before merge:`, each with at least on
 
 Plan first is the agent's call, never a question for the user. Write `yes: <what the plan shows>` when the work is big, runs many agents, or costs real time or money. Write `none needed` when it is one pass the user can redo cheaply.
 
-Skills: propose skills that fit, from this plugin or the user's own. Examples: review-prd or review-prd-light for a PRD, review-pr for a PR, explain-doc for a long doc, write-edd for a design, decode-ask for a colleague's message. Do not run any of them yet. If the speaker wants what worked saved, say so here too; the Learn section below has the steps.
+Skills: propose skills that fit, from this plugin or the user's own. Examples: review-prd for a PRD (it has a light pass), review-pr for a PR, explain-doc for a long doc, write-edd for a design, decode-ask for a colleague's message. Do not run any of them yet. If the speaker wants what worked saved, say so here too; the Learn section below has the steps.
 
 ## 3. Mark unknowns, never guess
 
@@ -128,7 +132,7 @@ Never offer a default next to an unknown ("unknown: which fields? Default: link 
 
 Then check the "Check even if unsaid" table for the brief's kind. Each limit there that the ramble does not settle becomes an unknown.
 
-Then apply brief-check's trap list (Step 2) to the brief, one line per trap found:
+Then apply the trap list in references/slots.md to the brief, one line per trap found:
 
 - An adjective with no proof (modern, clean, good, correct) becomes the visible signal that shows it, or an unknown asking for one.
 - Unknown treated as no: a rule answers yes, no or unknown, and unknown is flagged, not dropped.
@@ -156,9 +160,9 @@ Nothing runs until the user says yes. The agent writes the brief, shows the huma
 After the yes:
 
 1. Fold the answers into the brief. A slot that was unknown now holds the user's words.
-2. Score the final brief with brief-check (Step 1 table and Step 2 traps).
+2. Score the final brief with references/slots.md (the slots table and the traps).
 3. At the start of the build, run `python3 "$SKILL_DIR"/check/check_signoff.py <brief.md>`. Editing a Must-have voids the sign-off. On exit 2 (STOP), show the human the Done again and ask for a new yes.
-4. Run it, or the proposed skills, per brief-check Step 3. A gap only the user can fill still stops the run.
+4. Run it, or the proposed skills, by the fix-or-ask rule in references/slots.md. A gap only the user can fill still stops the run.
 5. Before every commit, run `python3 "$SKILL_DIR"/check/secret_scan.py` or install the hook once with `--install`. Scan the branch commits with `--range <base>..HEAD`. On exit 1, do one cleanup and rerun. On exit 2, stop and report to the human. Never retry or use `--no-verify` to bypass the scan.
 6. After the tests-first commit, run `python3 "$SKILL_DIR"/check/check_test_edits.py <tests-first sha>` before each fix commit and before `proof.py`. New tests are fine. On exit 2 (STOP), stop and report to the human. Never edit the test back to get past the stop.
 7. After the build, run `python3 "$SKILL_DIR"/check/proof.py run <brief.md> <out dir>` from the folder the Verify commands assume. It saves each command's exit code, the command, and its output as `<out dir>/verify-<id>.txt`. It also writes `<out dir>/proof-summary.txt` with the starting HEAD sha, whether the git tree is dirty, and a PASS or FAIL line. Paths under the out dir and gitignored files do not count as dirty. Keep the out dir with the PR evidence. The work is not done until `python3 "$SKILL_DIR"/check/proof.py check <brief.md> <out dir>` passes on a clean tree at that HEAD. It does not prove the command tests the right thing. The PR review still reads each command. `proof.py run` writes a seal in the git dir, so rerun it whenever you need fresh proof and never edit proof files. If hand-edited proof, proof with a stale sha edited to match HEAD, or copied proof would otherwise pass, `check` reports STOP with exit 2 until a human runs `proof.py --reset`. The seal cannot prevent forgery by an agent that edits the seal inside the git dir.

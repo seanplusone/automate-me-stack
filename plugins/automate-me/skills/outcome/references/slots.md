@@ -1,21 +1,7 @@
----
-name: brief-check
-description: Use when the user runs /brief-check with a draft prompt, or asks to check, review, or tighten a prompt before an agent runs it. Fixes mechanical gaps and runs it; stops and asks when a gap needs info only the user has. For a rough idea with no draft yet, write the goal in two sentences first, then run this.
----
+# Slots, traps and the fix-or-ask rule
 
-# Brief check
+## Score the slots
 
-Review the user's draft prompt, fix it, and run it when it's safe to.
-Goal: better results now, and better prompt-writing habits over time.
-
-## Style
-- Concise and direct. Short sentences. No em dashes.
-
-## Step 0: Is a review worth it?
-If the task is small, quick, and easy to redo (a typo fix, a one-line
-change, a quick lookup), say "Fine as is" and run it. Don't review.
-
-## Step 1: Score the slots
 Show a small table: ✅ clear, ⚠️ vague, ❌ missing.
 
 1. Before you start (big or ambiguous tasks only): ask questions and
@@ -31,7 +17,10 @@ Show a small table: ✅ clear, ⚠️ vague, ❌ missing.
 
 A brief saved under `briefs/` also needs a `Workstream:` field that matches its folder and the project's `briefs/WORKSTREAMS` list. Pasted prompts and breakdown `--prompt` output need no Workstream field.
 
-## Step 2: Check for traps (one line each, only if present)
+## Check for traps
+
+One line each, only if present.
+
 - Adjective with no proof: modern, valid, correct, clean. Turn it
   into a visible signal or an example.
 - Judgment call with no example: suggest one yes and one no example,
@@ -45,7 +34,7 @@ A brief saved under `briefs/` also needs a `Workstream:` field that matches its 
   say so, and check the tool actually works first.
 - Stale context: facts that may have changed since they were written.
 
-## Step 3: Decide: fix and run, or ask
+## Fix and run, or ask
 
 Mechanical gaps (fix them yourself):
 - Missing slot labels or structure

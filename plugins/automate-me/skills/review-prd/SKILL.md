@@ -23,6 +23,14 @@ The answered list is what the EM, the engineer and the PM sign off on.
 2. Follow the steps. Each one names the sub-skill or script it uses.
 3. Report back in the format below. Nothing else.
 
+## Light pass
+
+When the user asks for a light review, skip the playbook and the code checks. Never edit the PRD or contact the PM. If the PRD is missing or has no points, stop and say so. A different model re-checks the gap list.
+1. Number each PRD point and copy its line word for word, with no "..." inside a quote. Mark background as context.
+2. Answer these for each point: who triggers it, what happens, where the data lives and where it goes, when it runs, why it exists, what happens if it fails. Quote the PRD for each answer, or write "not stated". The run fails on a blank answer or a quote that is not word for word.
+3. Sort each "not stated" as PM, Engineer, or unclear wording (write both readings). Write PM questions in `../shared/voices/pm.md`, grouped by topic, at most 15.
+4. Write Questions for the PM, For the design doc, Can't tell, Not checked, Counts and Detail, in that order. Detail holds the numbered points with their answers and the full gap list. `find-prd-collisions` runs on the numbered points next.
+
 ## The answered-or-drop test for one question or comment
 
 Use this when someone wants to add one question or comment to a PRD outside a full review. Skip the playbook.

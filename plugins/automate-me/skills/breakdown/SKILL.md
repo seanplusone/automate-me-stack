@@ -1,6 +1,6 @@
 ---
 name: breakdown
-description: Break a rough idea or problem into at most 8 small items, each with a spec an agent can run (outcome, done when, limits, harness, loop cap, verifier). Publish one short page with a build-order diagram that a PM or any engineer can read. Then defend the plan one item at a time when the user challenges it. Use for "break this down", "turn this idea into tasks", "mini PRD", "plan this project", or an idea too big for one prompt. For one prompt, use /outcome or brief-check. For a full PRD or EDD, use review-prd or write-edd.
+description: Break a rough idea or problem into at most 8 small items, each with a spec an agent can run (outcome, done when, limits, harness, loop cap, verifier). Publish one short page with a build-order diagram that a PM or any engineer can read. Then defend the plan one item at a time when the user challenges it. Use for "break this down", "turn this idea into tasks", "mini PRD", "plan this project", or an idea too big for one prompt. For one prompt, use /outcome. For a full PRD or EDD, use review-prd or write-edd.
 ---
 
 # Breakdown
@@ -33,7 +33,7 @@ The user names one item or one decision, as in "more on B" or "why is C after B?
 
 ## Hand off
 
-`python3 "$SKILL_DIR"/render_plan.py --prompt B <plan.json>` prints item B as an agent prompt with the brief-check slots filled. The user starts each run, or tells you to. Run items in `after` order. Each run ends by updating `RESUME.md` in the shape of `../shared/resume-shape.md` and passing `python3 "$SKILL_DIR"/../shared/check_resume.py RESUME.md`, so a new session picks up from the file, not the chat. An item starts only when every item it waits for has passed its verifier. The agent that did the work never calls it done or correct. It reports what it ran and the output, and only the verifier closes the item.
+`python3 "$SKILL_DIR"/render_plan.py --prompt B <plan.json>` prints item B as an agent prompt with the slots in `../outcome/references/slots.md` filled. The user starts each run, or tells you to. Run items in `after` order. Each run ends by updating `RESUME.md` in the shape of `../shared/resume-shape.md` and passing `python3 "$SKILL_DIR"/../shared/check_resume.py RESUME.md`, so a new session picks up from the file, not the chat. An item starts only when every item it waits for has passed its verifier. The agent that did the work never calls it done or correct. It reports what it ran and the output, and only the verifier closes the item.
 
 ## Enforced by
 
