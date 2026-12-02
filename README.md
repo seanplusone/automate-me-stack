@@ -188,14 +188,15 @@ Everything lives under `plugins/automate-me/skills/`:
 
 ## Checks
 
-Every check prints PASS or FAIL and exits 1 on FAIL. `shared/test_check_writing.py` also runs `check_writing.py` on every `SKILL.md`. Run `sh setup.sh` once after cloning (it makes the `write-edd` practice repo its own git repo), then from `plugins/automate-me/skills/`:
+Every check prints PASS or FAIL and exits 1 on FAIL. `shared/test_check_writing.py` also runs `check_writing.py` on every `SKILL.md`. From the repo root, run:
 
 ```
-python3 shared/check_shared.py
-for t in $(find . -name 'test_*.py'); do (cd "$(dirname "$t")" && python3 "$(basename "$t")" >/dev/null) || echo "FAIL $t"; done
+python3 plugins/automate-me/skills/shared/run_suite.py
 ```
 
-`query-db/check/test_guard.py` needs a local Postgres or a pulled `postgres:16` image and prints SKIP without one. The `verify-web` PR case needs Node with Playwright. `check-palette/check/test_check_palette.py` needs Python Playwright with Chromium and prints SKIP without them.
+It runs `setup.sh`, `check_shared.py` and every test, lists any SKIP by name in the summary, and CI runs it on every PR.
+
+`query-db/check/test_guard.py` needs a local Postgres or a pulled `postgres:16` image. Without one, it prints SKIP and is listed in the summary. The `verify-web` PR case needs Node with Playwright. `check-palette/check/test_check_palette.py` needs Python Playwright with Chromium. Without them, it prints SKIP and is listed in the summary.
 
 ## Credits
 
