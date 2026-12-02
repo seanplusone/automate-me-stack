@@ -55,3 +55,4 @@ These need `.claude/project-profile.md`, which `/automate-me:setup` writes. Tick
 - `query-db` never writes to prod, whatever is asked. It hands you the SQL instead.
 - Nothing needs pstack. If you have it, `working-rules` and the spikes in `write-edd` use its playbooks. The README says how to install it.
 - What each skill is made of, and its checks, is in the README's Layout section.
+- Reads over 400 lines or 40 KB are blocked by a hook, with two ways around it. See [docs/big-reads.md](docs/big-reads.md).
