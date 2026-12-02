@@ -1,6 +1,6 @@
 ---
 name: outcome
-description: Turn a rough idea, often a spoken ramble or a voice transcript, into a brief an agent can run. Sorts what was said into decisions, thinking aloud, tangents, questions and facts. Then it fills the slots in references/slots.md and marks every gap unknown with the one question that fills it. It reads the brief back with at most 3 questions. Nothing runs until the user says yes. Use for /outcome, "here's a rough idea", "I'm just thinking out loud", or a long unstructured message about building, reviewing, designing, learning or deciding something. When a message looks like a ramble, offer it in one line first.
+description: Turn a rough idea, often a spoken ramble or a voice transcript, into a brief an agent can run. Sorts what was said into decisions, thinking aloud, tangents, questions and facts. Then it fills the slots in references/slots.md and marks every gap unknown with the one question that fills it. It reads the brief back with at most 3 questions. Nothing runs from a ramble until the user says yes. It also checks and tightens a draft prompt before an agent runs it. Use for /outcome, "here's a rough idea", "I'm just thinking out loud", or a long unstructured message about building, reviewing, designing, learning or deciding something. When a message looks like a ramble, offer it in one line first.
 ---
 
 # Outcome
@@ -17,7 +17,7 @@ The user can type `/automate-me:outcome`. They can also type `/automate-me:outco
 
 ## A draft prompt you already wrote
 
-If the user hands over a draft prompt instead of a ramble, skip the sort in step 1. If the task is small, quick and easy to redo (a typo fix, a one-line change, a quick lookup), say "Fine as is" and run it. Otherwise score the draft with references/slots.md, fix the mechanical gaps, ask only what the user must answer, then show the fixed prompt and run it. Never fill a gap only the user can fill with a guess.
+If the user hands over a draft prompt instead of a ramble, skip the sort in step 1. If the task is small, quick and easy to redo (a typo fix, a one-line change, a quick lookup), say "Fine as is" and run it. Otherwise score the draft with references/slots.md, fix the mechanical gaps, ask only what the user must answer, then show the fixed prompt and run it. Never fill a gap only the user can fill with a guess. This is the one case that runs without a read-back, because the user wrote the prompt and asked for it to run. A ramble still waits for a yes.
 
 ## Kinds of rough idea
 

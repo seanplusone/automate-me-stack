@@ -77,7 +77,7 @@ Two different models review the diff before it reaches you. The change opens as 
 
 ## How to use
 
-- `/automate-me:outcome`: give it a rough idea or a draft prompt. It checks the brief itself, so there is no separate brief check.
+- `/automate-me:outcome`: give it a rough idea or a draft prompt. It checks the brief itself, so there is no separate brief check. A ramble waits for your yes. A draft prompt runs once its gaps are fixed.
 - `/automate-me:review-prd`: give it a PRD. Say "light pass" for a quick gaps-only review.
 - `/automate-me:write-for pm` or `/automate-me:write-for engineer`: one draft in that reader's voice.
 

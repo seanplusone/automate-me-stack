@@ -1,6 +1,6 @@
 ---
 name: write-for
-description: Draft or rewrite one piece of text for a named reader, "pm" or "engineer", in that reader's voice. For a PM: a comment on a PRD, a correction to a PRD line, a Slack message to the PM, or a single open question. For an engineer: a PR comment outside a full review, a review body, a reply in a PR thread, or a Slack message to a teammate about code. Use for "write this for the PM", "put this in PM voice", or "draft a PRD comment". Also use for "write this as a review comment" or "put this in my voice for the engineer". A full PRD review is review-prd. A full PR review is review-pr.
+description: Draft or rewrite one piece of text for a named reader, "pm" or "engineer", in that reader's voice. For a PM, a comment on a PRD, a correction to a PRD line, a Slack message to the PM, or a single open question. For an engineer, a PR comment outside a full review, a review body, a reply in a PR thread, or a Slack message to a teammate about code. Use for "write this for the PM", "put this in PM voice", or "draft a PRD comment". Also use for "write this as a review comment" or "put this in my voice for the engineer". A full PRD review is review-prd. A full PR review is review-pr.
 ---
 
 # Write for
