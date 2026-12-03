@@ -32,7 +32,7 @@ Fails when:
   lines with 2 or 3 different `;`-separated Options, a Pick naming one of them, and a real Why. A
   note in parentheses never counts as a marker or a separator. A Why fails when it is empty, holds
   a `<...>` template, is wrapped in <>, [] or {}, starts with a marker such as tbd or unknown followed
-  by punctuation, is only a short note telling the user to fill it in, or has under 3 words. The check cannot tell who
+  by punctuation, is only a fixed fill-in note such as `ask the user`, or has under 3 words. The check cannot tell who
   typed a why;
 - Kind is `ui` and `Design facts` is missing or empty, or the named path does not exist
   (absolute paths are used as given; SKIP when no brief path is given);
@@ -82,8 +82,9 @@ DECISION_MARKERS = (("options", re.compile(r"\bOptions:", re.I)),
 WHY_WRAP = re.compile(r"^(?:<.*>|\[[^\[\]]*\]|\{[^{}]*\})$")
 WHY_ANGLE = re.compile(r"<[^\s<>][^<>]*>")
 WHY_MARKER = re.compile(r"^(?:tbd|todo|tba|unknown|n/a|na|none|idk)\s*(?:$|[^\w\s])", re.I)
-WHY_FILL_IN = re.compile(r"^\W*(?:(?:the )?user (?:to|will) (?:fill|say|write|decide|add|pick|choose)\b[^.]{0,20}"
-                         r"|ask the user|to be (?:filled|decided|written|added)|fill (?:it )?in)\W*$", re.I)
+WHY_FILL_IN = re.compile(r"^\W*(?:(?:the )?user (?:to|will) (?:fill(?: it)? in|say|write|decide|pick|choose|add)"
+                         r"|(?:to|will) be (?:filled(?: in)?|decided|written|added)(?: by the user)?"
+                         r"|ask the user|fill (?:it )?in)\W*$", re.I)
 
 
 def canon(label):

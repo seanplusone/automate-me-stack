@@ -156,7 +156,14 @@ for why in ("Users fill in forms faster on one page", "Nurses fill in charts at 
             "the user will mostly read on phones", "we ask the user once at login, so tokens are fine",
             "Data to be added later by the import job is fine", "The user will see fewer prompts"):
     expect(f"real why passes: {why}", with_decisions(decision(why=why)), set())
-for why in ("< your why here >", "[ the user will say ]", "ask the user", "To be decided", "the user to pick one"):
+for why in ("< your why here >", "[ the user will say ]", "ask the user", "To be decided", "the user to pick"):
+    expect(f"why {why} fails", with_decisions(decision(why=why)), {DECISIONS})
+
+# Review round 3: only a fixed note is a placeholder, never free text after a verb.
+for why in ("The user will add lots of photos", "The user will choose dark mode often", "The user will pick in one tap",
+            "User will decide per tenant at signup"):
+    expect(f"real why passes: {why}", with_decisions(decision(why=why)), set())
+for why in ("To be decided by the user", "will be filled in", "the user will decide", "Fill it in"):
     expect(f"why {why} fails", with_decisions(decision(why=why)), {DECISIONS})
 
 # m5: the docs say it.
@@ -184,6 +191,9 @@ for name in ("slots.md", "SKILL.md"):
     RAN.append(f"{name} lists the placeholder rules")
     if not re.search(r"under 3 words", text, re.I):
         FAILS.append(f"{name} does not list the placeholder rules")
+    RAN.append(f"{name} says the options differ and the pick names one")
+    if not re.search(r"options must differ, and the pick must name one of them", text, re.I):
+        FAILS.append(f"{name} does not say the options differ and the pick names one")
     RAN.append(f"{name} says the check cannot tell who typed the why")
     if not re.search(r"cannot tell who typed the why", text, re.I):
         FAILS.append(f"{name} does not say the check cannot tell who typed the why")
