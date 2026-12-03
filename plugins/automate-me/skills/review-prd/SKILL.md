@@ -47,6 +47,7 @@ A comment corrects a line where one side is plainly right. It quotes the wrong l
 
 - `skills/prd-mindmap`: builds the map.
 - `skills/prd-gaps`: finds the gaps.
+- `skills/find-prd-collisions`: finds points that contradict each other and scenarios that fall between them.
 
 ## Report back
 
