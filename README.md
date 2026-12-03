@@ -78,7 +78,7 @@ Two different models review the diff before it reaches you. The change opens as 
 ## How to use
 
 - `/automate-me:outcome`: give it a rough idea or a draft prompt. It checks the brief itself, so there is no separate brief check. A ramble waits for your yes. A draft prompt runs once its gaps are fixed.
-- `/automate-me:review-prd`: give it a PRD. Say "light pass" for a quick gaps-only review.
+- `/automate-me:review-prd`: give it a PRD. It also checks points that contradict each other. Say "light pass" for a quick gaps-only review.
 - `/automate-me:write-for pm` or `/automate-me:write-for engineer`: one draft in that reader's voice.
 
 ## Origin
@@ -105,7 +105,6 @@ Every skill is named verb first and loads as `/automate-me:<name>`.
 | When you want to | Type |
 |---|---|
 | Find the gaps in a PRD and the questions for its PM (ask for the light pass for gaps only) | `review-prd` |
-| Find PRD points that contradict each other | `find-prd-collisions` |
 | Write the EDD for a reviewed PRD | `write-edd` |
 | Understand a long doc or a large PR before reviewing it | `explain-doc` |
 | Review one PR, or a set of linked PRs | `review-pr` |
@@ -158,7 +157,6 @@ Nothing here needs pstack. If you have it installed, the spikes step in `write-e
 Everything lives under `plugins/automate-me/skills/`:
 
 - `review-prd/` finds gaps in a PRD and runs `find-prd-collisions` on them. It also has a light pass for gaps only, with no code checks. It checks every question and every rewrite against the PRD and the product's code, and uses the PRD's own names. Engineering questions and defects go to a separate list. It asks the PM only what the engineer would otherwise have to guess, one situation per question with no proposed answers. The questions go in one block from `templates/open-questions.md`, added at the bottom of the PRD. `cases/crm-sync-sample` scores it on an invented PRD.
-- `find-prd-collisions/` runs after a `review-prd` light pass or full run. It finds points that contradict each other and scenarios no point covers.
 - `write-edd/` writes a draft EDD with blast radius, evidence, spikes (run or blocked with a reason) and two mermaid diagrams built from the delta list. `cases/order-sync` is an invented PHP repo and PRD, scored by `check/check_all.sh`.
 - `verify-web/` proves a change in the running web app the way a user would see it. Its `doctor.py` is read-only and config-driven. It checks the health URLs and any containers and workers you list. It also catches a worker that started before the last change to its code, and a page and background jobs that run different code trees. Then it drives the screens through the browser MCP and keeps evidence: snapshots, screenshots, console errors and failed requests. Each side effect is checked a second way. `verify-web pr <number>` reads a PR's test plan and runs each scenario on the base branch, then the PR branch. It writes `verify.md` with a VERIFIED, CONTRADICTED or NOT RUN verdict per scenario, for `review-pr` to use. `cases/demo-app` is a small invented web app with a PR that claims a fix it doesn't make.
 - `check-palette/` loads a page in headless Chromium and fails each large background that is beige or far from a locked palette. Beige passes when the user allows it. `check/test_check_palette.py` runs it on the pages in `cases/`. Then it breaks one rule at a time in a copy of the script and fails if a broken copy still passes.

@@ -4,7 +4,7 @@ Part of `automate-me`. Shared writing rules live in `../shared/writing-rules.md`
 
 Reviews a PRD point by point and lists what is unclear or missing. It works with plain Claude. No other tooling is needed.
 
-Status: working. A question reaches the PM only when, without an answer, the engineer would have to guess what a user or customer notices. The questions live in one block, added as one section at the bottom of the PRD, with no proposed answers. Each covers one situation, with up to three related asks. The list is sized to one review meeting. `check.py pm-list` warns past 25, and the skill merges or drops by the test, never by rank. The report is a short note for the engineer. After the gap step it runs `../find-prd-collisions` to catch points that contradict each other and scenarios between points.
+Status: working. A question reaches the PM only when, without an answer, the engineer would have to guess what a user or customer notices. The questions live in one block, added as one section at the bottom of the PRD, with no proposed answers. Each covers one situation, with up to three related asks. The list is sized to one review meeting. `check.py pm-list` warns past 25, and the skill merges or drops by the test, never by rank. The report is a short note for the engineer. After the gap step it runs `skills/find-prd-collisions` to catch points that contradict each other and scenarios between points.
 
 Version notes. Steps 7 to 11 of the playbook exist because first-draft questions often fail a cold reader or misquote the PRD. Every rewrite goes back through steps 7 and 8, and the PRD's own terms go to `out/terms.txt`. A noun that names more than one thing is marked ambiguous. The cold reader flags rereads and technical phrases, and step 13 gives the engineer a review page. `check.py terms` and `check.py premise` catch a wrong product or customer name, an ambiguous noun, and a report question that skipped step 8.
 
@@ -21,8 +21,9 @@ review-prd/
   playbooks/
     review-a-prd.md         the steps, start to finish
   skills/
-    prd-mindmap/SKILL.md    builds the map
-    prd-gaps/SKILL.md       finds the gaps
+    prd-mindmap/SKILL.md          builds the map
+    prd-gaps/SKILL.md             finds the gaps
+    find-prd-collisions/SKILL.md  finds contradictions and missing scenarios
   templates/
     open-questions.md       the block added as one section at the bottom of the PRD
   check/
