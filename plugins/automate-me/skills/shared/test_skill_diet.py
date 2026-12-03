@@ -59,6 +59,7 @@ found = {
 }
 expect("top-level skill list", found == EXPECTED,
        f"extra {sorted(found - EXPECTED)}, missing {sorted(EXPECTED - found)}")
+# done: m1
 expect(
     "no top-level find-prd-collisions",
     not os.path.isfile(os.path.join(SKILLS, "find-prd-collisions", "SKILL.md")),
