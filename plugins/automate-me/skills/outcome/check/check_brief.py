@@ -27,6 +27,11 @@ Fails when:
 - Verify is neither `none` nor two nonempty lists with every id under a heading;
 - a Verify line has no backticked command, or the command is not first in the value;
 - an id is used more than once among Must-haves or among Verify lines;
+- Kind is `build` or `design` with `Plan first: yes` and `Your decisions` is missing or empty, or
+  `Your decisions` is present and holds neither a single `none needed: <reason>` item nor decision
+  lines with 2 or 3 `;`-separated Options, a Pick naming one of them, and a real Why (not empty,
+  wrapped in placeholder brackets, starting with a placeholder word, or under 3 words; the check
+  cannot tell who typed a why);
 - Kind is `ui` and `Design facts` is missing or empty, or the named path does not exist
   (absolute paths are used as given; SKIP when no brief path is given);
 - given a file path, no `briefs/WORKSTREAMS` file is found (starting at the path if it is a
@@ -44,7 +49,7 @@ import sys
 
 REQUIRED = ["Workstream", "Plan first", "Goal", "Decision", "Context", "Must-haves", "Taste", "Output", "Verify",
             "If stuck", "Skills", "Parking lot", "Unknowns"]
-OPTIONAL = ["Kind", "Design facts", "Signed-off"]
+OPTIONAL = ["Kind", "Design facts", "Signed-off", "Your decisions"]
 LABELS = REQUIRED + OPTIONAL
 SLOT = re.compile(r"^- (" + "|".join(map(re.escape, LABELS)) + r")(?:\s*\([^)]*\))?:(.*)$", re.I)
 SUB = re.compile(r"^\s+[-*]\s+(.*)$")
@@ -65,6 +70,15 @@ VERIFY_LIST_CHECK = "Verify has Each round and Before merge lists"
 BACKTICK_CMD = re.compile(r"^\s*`\s*[^`\s][^`]*`")
 BACKTICK_SPAN = re.compile(r"`\s*[^`\s][^`]*`")
 SIGNOFF_HASH = re.compile(r"\bsha256=([0-9a-f]{64})\b")
+DECISION_KINDS = {"build", "design"}
+PLAN_YES = re.compile(r"^yes\b", re.I)
+NONE_NEEDED_START = re.compile(r"^none needed\b", re.I)
+NONE_NEEDED_OK = re.compile(r"^none needed:\s*\S", re.I)
+DECISION_MARKERS = (("options", re.compile(r"\bOptions:", re.I)),
+                    ("pick", re.compile(r"\bPick:", re.I)),
+                    ("why", re.compile(r"\bWhy:", re.I)))
+WHY_WRAP = re.compile(r"^(?:<[^<>]*>|\[[^\[\]]*\]|\{[^{}]*\})$")
+WHY_PLACEHOLDER = re.compile(r"^(?:tbd|todo|tba|unknown|n/a|na|none|idk)(?:\b|$)", re.I)
 
 
 def canon(label):
@@ -120,6 +134,74 @@ def is_bare_trap(item):
 
 def is_none(items):
     return len(items) == 1 and items[0].strip().rstrip(".").lower() == "none"
+
+
+def norm_option(text):
+    cleaned = re.sub(r"\([^)]*\)", "", text.strip().rstrip("."))
+    return re.sub(r"\s+", " ", cleaned.strip().rstrip(".").strip()).lower()
+
+
+def is_placeholder_why(text):
+    w = text.strip()
+    if not w or not re.search(r"[A-Za-z]", w):
+        return True
+    if WHY_WRAP.match(w.rstrip(".")) or WHY_PLACEHOLDER.match(w):
+        return True
+    words = [tok for tok in w.split() if re.search(r"[A-Za-z0-9]", tok)]
+    return len(words) < 3
+
+
+def check_decisions(items):
+    if not items:
+        return ["Your decisions is missing; add `- Your decisions:` with one line per big choice, or `none needed: <reason>`"]
+    if len(items) == 1 and NONE_NEEDED_OK.match(items[0]):
+        return []
+    fails = []
+    for item in items:
+        if NONE_NEEDED_START.match(item):
+            fails.append(f"Your decisions: {item!r} needs a reason after 'none needed:' as the only item")
+            continue
+        found = {}
+        for key, pat in DECISION_MARKERS:
+            m = pat.search(item)
+            if m:
+                found[key] = (m.start(), m.end())
+        if not found:
+            fails.append(f"Your decisions: {item!r} is not a decision line ('<name>: Options: ...; ... Pick: ... Why: ...')")
+            continue
+        positions = sorted((start, end, key) for key, (start, end) in found.items())
+        prefix = item[:positions[0][0]]
+        if ":" not in prefix or not item.split(":", 1)[0].strip():
+            fails.append(f"Your decisions: {item!r} has no decision name before Options")
+            continue
+        name = item.split(":", 1)[0].strip()
+        sections = {}
+        for idx, (_, end, key) in enumerate(positions):
+            next_start = positions[idx + 1][0] if idx + 1 < len(positions) else len(item)
+            sections[key] = item[end:next_start].strip()
+        opt_norms = None
+        if "options" not in sections:
+            fails.append(f'Your decisions: "{name}" has no Options')
+        else:
+            opts = [o.strip().rstrip(".").strip() for o in sections["options"].split(";")]
+            if len(opts) not in (2, 3) or any(not o for o in opts):
+                fails.append(f'Your decisions: "{name}" needs 2 or 3 nonempty Options separated by ";"')
+            else:
+                opt_norms = {norm_option(o) for o in opts}
+        if "pick" not in sections:
+            fails.append(f'Your decisions: "{name}" has no Pick')
+        else:
+            pick = sections["pick"].strip().rstrip(".").strip()
+            pick_norm = norm_option(pick)
+            if not pick_norm:
+                fails.append(f'Your decisions: "{name}" has an empty Pick')
+            elif opt_norms is not None and pick_norm not in opt_norms:
+                fails.append(f'Your decisions: "{name}" Pick {pick!r} does not match any listed option')
+        if "why" not in sections:
+            fails.append(f'Your decisions: "{name}" has no Why; the user writes it, the bot never does')
+        elif is_placeholder_why(sections["why"]):
+            fails.append(f'Your decisions: "{name}" Why {sections["why"]!r} is missing or a placeholder; the user writes it, the bot never does')
+    return fails
 
 
 def find_workstreams(path):
@@ -266,7 +348,12 @@ def check(text, path=None):
     add("no id used twice", dup_ids)
 
     kind_items = slots.get("Kind", [])
-    if kind_items and kind_items[0].strip().lower() == "ui":
+    kind_val = kind_items[0].strip().lower() if kind_items else ""
+    decisions_required = kind_val in DECISION_KINDS and bool(plan and PLAN_YES.match(plan[0].strip()))
+    if decisions_required or "Your decisions" in slots:
+        add("Your decisions are complete", check_decisions(slots.get("Your decisions", [])))
+
+    if kind_val == "ui":
         df_items = slots.get("Design facts", [])
         df_path = df_items[0].strip() if df_items else ""
         df_present_fails = [] if df_path else [

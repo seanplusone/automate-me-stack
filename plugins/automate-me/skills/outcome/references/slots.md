@@ -17,6 +17,17 @@ Show a small table: ✅ clear, ⚠️ vague, ❌ missing.
 
 A brief saved under `briefs/` also needs a `Workstream:` field that matches its folder and the project's `briefs/WORKSTREAMS` list. Pasted prompts and breakdown `--prompt` output need no Workstream field.
 
+## Your decisions
+
+For big build or design work (`Kind` is `build` or `design`, and `Plan first` starts with `yes`), the brief needs a `Your decisions` slot. For each big choice (an architecture or a pattern), the bot lists 2 or 3 options with trade-offs. The user picks one and writes a one-line why. The bot never writes the why.
+
+```
+- Your decisions:
+  - <name>: Options: <A (trade-off)>; <B (trade-off)>; <C (trade-off)>. Pick: <option>. Why: <user's one-line why>
+```
+
+The brief check fails until each why is in. That failure is the point, so the bot stops and asks instead of filling it in. The build's report names the decision followed.
+
 ## Check for traps
 
 One line each, only if present.
@@ -48,6 +59,7 @@ Gaps only the user can fill (stop and ask):
 - Scope: which PRs, files, spec, or branch
 - Limits: budget, caps, deadlines
 - Missing Verify command for a rule, when the user gave no proof
+- Your decisions: which option, and why
 - Anything that would make you guess at intent
 
 If every gap is mechanical:
