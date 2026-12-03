@@ -31,8 +31,8 @@ Fails when:
   `Your decisions` is present and holds neither a single `none needed: <reason>` item nor decision
   lines with 2 or 3 different `;`-separated Options, a Pick naming one of them, and a real Why. A
   note in parentheses never counts as a marker or a separator. A Why fails when it is empty, holds
-  a `<...>` template, is wrapped in [] or {}, starts with a marker such as tbd or unknown followed
-  by punctuation, tells the user to fill it in, or has under 3 words. The check cannot tell who
+  a `<...>` template, is wrapped in <>, [] or {}, starts with a marker such as tbd or unknown followed
+  by punctuation, is only a short note telling the user to fill it in, or has under 3 words. The check cannot tell who
   typed a why;
 - Kind is `ui` and `Design facts` is missing or empty, or the named path does not exist
   (absolute paths are used as given; SKIP when no brief path is given);
@@ -79,10 +79,11 @@ NONE_NEEDED_OK = re.compile(r"^none needed:\s*(.*)$", re.I)
 DECISION_MARKERS = (("options", re.compile(r"\bOptions:", re.I)),
                     ("pick", re.compile(r"\bPick:", re.I)),
                     ("why", re.compile(r"\bWhy:", re.I)))
-WHY_WRAP = re.compile(r"^(?:\[[^\[\]]*\]|\{[^{}]*\})$")
+WHY_WRAP = re.compile(r"^(?:<.*>|\[[^\[\]]*\]|\{[^{}]*\})$")
 WHY_ANGLE = re.compile(r"<[^\s<>][^<>]*>")
 WHY_MARKER = re.compile(r"^(?:tbd|todo|tba|unknown|n/a|na|none|idk)\s*(?:$|[^\w\s])", re.I)
-WHY_FILL_IN = re.compile(r"\b(?:fill(?:ed)? (?:it )?in|to be (?:filled|decided|written|added)|the user (?:will|to) \w+|ask the user)\b", re.I)
+WHY_FILL_IN = re.compile(r"^\W*(?:(?:the )?user (?:to|will) (?:fill|say|write|decide|add|pick|choose)\b[^.]{0,20}"
+                         r"|ask the user|to be (?:filled|decided|written|added)|fill (?:it )?in)\W*$", re.I)
 
 
 def canon(label):
@@ -170,7 +171,7 @@ def is_placeholder_why(text):
     w = text.strip().strip("\"'\u201c\u201d\u2018\u2019").strip().rstrip(".").strip()
     if not any(c.isalpha() for c in w):
         return True
-    if WHY_WRAP.match(w) or WHY_ANGLE.search(w) or WHY_MARKER.match(w) or WHY_FILL_IN.search(w):
+    if WHY_WRAP.match(w) or WHY_ANGLE.search(w) or WHY_MARKER.match(w) or WHY_FILL_IN.match(w):
         return True
     return len([tok for tok in w.split() if any(c.isalnum() for c in tok)]) < 3
 

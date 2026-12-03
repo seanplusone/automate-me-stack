@@ -26,7 +26,7 @@ For big build or design work (`Kind` is `build` or `design`, and `Plan first` st
   - <name>: Options: <A (trade-off)>; <B (trade-off)>; <C (trade-off)>. Pick: <option>. Why: <user's one-line why>
 ```
 
-The brief check fails until each why is in. That failure is the point, so the bot stops and asks instead of filling it in. A why fails when it is empty, a template such as `<why>`, a marker such as tbd, or under 3 words. Each option and the pick must differ, and the pick must name an option. The check cannot tell who typed the why. A reviewer reads it. The build's report names the decision followed.
+The brief check fails until each why is in. That failure is the point, so the bot stops and asks instead of filling it in. A why fails when it is empty, a template such as `<why>`, a marker such as tbd, only a note to fill it in, or under 3 words. The options must differ, and the pick must name one of them. The check cannot tell who typed the why. A reviewer reads it. The build's report names the decision followed.
 
 ## Check for traps
 

@@ -151,6 +151,14 @@ for hostile in (decision(options="(" * 100000 + "; b", pick="b"), decision(why="
         FAILS.append("hostile input took more than 2 seconds")
         break
 
+# Review round 2: a fill-in note fails only when it is the whole why.
+for why in ("Users fill in forms faster on one page", "Nurses fill in charts at the bedside",
+            "the user will mostly read on phones", "we ask the user once at login, so tokens are fine",
+            "Data to be added later by the import job is fine", "The user will see fewer prompts"):
+    expect(f"real why passes: {why}", with_decisions(decision(why=why)), set())
+for why in ("< your why here >", "[ the user will say ]", "ask the user", "To be decided", "the user to pick one"):
+    expect(f"why {why} fails", with_decisions(decision(why=why)), {DECISIONS})
+
 # m5: the docs say it.
 def read(*parts):
     with open(os.path.join(*parts), encoding="utf-8") as handle:
@@ -173,6 +181,9 @@ for name in ("slots.md", "SKILL.md"):
     RAN.append(f"{name} says the bot never writes the why")
     if not re.search(r"never (writes|fills in) the why", text, re.I):
         FAILS.append(f"{name} does not say the bot never writes the why")
+    RAN.append(f"{name} lists the placeholder rules")
+    if not re.search(r"under 3 words", text, re.I):
+        FAILS.append(f"{name} does not list the placeholder rules")
     RAN.append(f"{name} says the check cannot tell who typed the why")
     if not re.search(r"cannot tell who typed the why", text, re.I):
         FAILS.append(f"{name} does not say the check cannot tell who typed the why")
