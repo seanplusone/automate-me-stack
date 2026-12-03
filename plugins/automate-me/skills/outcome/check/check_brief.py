@@ -29,9 +29,11 @@ Fails when:
 - an id is used more than once among Must-haves or among Verify lines;
 - Kind is `build` or `design` with `Plan first: yes` and `Your decisions` is missing or empty, or
   `Your decisions` is present and holds neither a single `none needed: <reason>` item nor decision
-  lines with 2 or 3 `;`-separated Options, a Pick naming one of them, and a real Why (not empty,
-  wrapped in placeholder brackets, starting with a placeholder word, or under 3 words; the check
-  cannot tell who typed a why);
+  lines with 2 or 3 different `;`-separated Options, a Pick naming one of them, and a real Why. A
+  note in parentheses never counts as a marker or a separator. A Why fails when it is empty, holds
+  a `<...>` template, is wrapped in [] or {}, starts with a marker such as tbd or unknown followed
+  by punctuation, tells the user to fill it in, or has under 3 words. The check cannot tell who
+  typed a why;
 - Kind is `ui` and `Design facts` is missing or empty, or the named path does not exist
   (absolute paths are used as given; SKIP when no brief path is given);
 - given a file path, no `briefs/WORKSTREAMS` file is found (starting at the path if it is a
@@ -73,12 +75,14 @@ SIGNOFF_HASH = re.compile(r"\bsha256=([0-9a-f]{64})\b")
 DECISION_KINDS = {"build", "design"}
 PLAN_YES = re.compile(r"^yes\b", re.I)
 NONE_NEEDED_START = re.compile(r"^none needed\b", re.I)
-NONE_NEEDED_OK = re.compile(r"^none needed:\s*\S", re.I)
+NONE_NEEDED_OK = re.compile(r"^none needed:\s*(.*)$", re.I)
 DECISION_MARKERS = (("options", re.compile(r"\bOptions:", re.I)),
                     ("pick", re.compile(r"\bPick:", re.I)),
                     ("why", re.compile(r"\bWhy:", re.I)))
-WHY_WRAP = re.compile(r"^(?:<[^<>]*>|\[[^\[\]]*\]|\{[^{}]*\})$")
-WHY_PLACEHOLDER = re.compile(r"^(?:tbd|todo|tba|unknown|n/a|na|none|idk)(?:\b|$)", re.I)
+WHY_WRAP = re.compile(r"^(?:\[[^\[\]]*\]|\{[^{}]*\})$")
+WHY_ANGLE = re.compile(r"<[^\s<>][^<>]*>")
+WHY_MARKER = re.compile(r"^(?:tbd|todo|tba|unknown|n/a|na|none|idk)\s*(?:$|[^\w\s])", re.I)
+WHY_FILL_IN = re.compile(r"\b(?:fill(?:ed)? (?:it )?in|to be (?:filled|decided|written|added)|the user (?:will|to) \w+|ask the user)\b", re.I)
 
 
 def canon(label):
@@ -136,34 +140,55 @@ def is_none(items):
     return len(items) == 1 and items[0].strip().rstrip(".").lower() == "none"
 
 
+def mask_parens(text):
+    """Blank every character inside parentheses, so a note in brackets never holds a marker or a ';'."""
+    depth, out = 0, []
+    for ch in text:
+        if ch == "(":
+            depth += 1
+        out.append(" " if depth else ch)
+        if ch == ")" and depth:
+            depth -= 1
+    return "".join(out)
+
+
 def norm_option(text):
-    cleaned = re.sub(r"\([^)]*\)", "", text.strip().rstrip("."))
-    return re.sub(r"\s+", " ", cleaned.strip().rstrip(".").strip()).lower()
+    return re.sub(r"\s+", " ", mask_parens(text.strip().rstrip(".")).strip().rstrip(".").strip()).lower()
+
+
+def split_options(text):
+    parts, start = [], 0
+    for i, ch in enumerate(mask_parens(text)):
+        if ch == ";":
+            parts.append(text[start:i].strip().rstrip(".").strip())
+            start = i + 1
+    parts.append(text[start:].strip().rstrip(".").strip())
+    return parts
 
 
 def is_placeholder_why(text):
-    w = text.strip()
-    if not w or not re.search(r"[A-Za-z]", w):
+    w = text.strip().strip("\"'\u201c\u201d\u2018\u2019").strip().rstrip(".").strip()
+    if not any(c.isalpha() for c in w):
         return True
-    if WHY_WRAP.match(w.rstrip(".")) or WHY_PLACEHOLDER.match(w):
+    if WHY_WRAP.match(w) or WHY_ANGLE.search(w) or WHY_MARKER.match(w) or WHY_FILL_IN.search(w):
         return True
-    words = [tok for tok in w.split() if re.search(r"[A-Za-z0-9]", tok)]
-    return len(words) < 3
+    return len([tok for tok in w.split() if any(c.isalnum() for c in tok)]) < 3
 
 
 def check_decisions(items):
     if not items:
         return ["Your decisions is missing; add `- Your decisions:` with one line per big choice, or `none needed: <reason>`"]
-    if len(items) == 1 and NONE_NEEDED_OK.match(items[0]):
+    if len(items) == 1 and NONE_NEEDED_OK.match(items[0]) and not is_placeholder_why(NONE_NEEDED_OK.match(items[0]).group(1)):
         return []
     fails = []
     for item in items:
         if NONE_NEEDED_START.match(item):
-            fails.append(f"Your decisions: {item!r} needs a reason after 'none needed:' as the only item")
+            fails.append(f"Your decisions: {item!r} needs a real reason after 'none needed:' and must be the only item")
             continue
         found = {}
+        masked = mask_parens(item)
         for key, pat in DECISION_MARKERS:
-            m = pat.search(item)
+            m = pat.search(masked)
             if m:
                 found[key] = (m.start(), m.end())
         if not found:
@@ -183,9 +208,11 @@ def check_decisions(items):
         if "options" not in sections:
             fails.append(f'Your decisions: "{name}" has no Options')
         else:
-            opts = [o.strip().rstrip(".").strip() for o in sections["options"].split(";")]
+            opts = split_options(sections["options"])
             if len(opts) not in (2, 3) or any(not o for o in opts):
                 fails.append(f'Your decisions: "{name}" needs 2 or 3 nonempty Options separated by ";"')
+            elif len({norm_option(o) for o in opts}) != len(opts):
+                fails.append(f'Your decisions: "{name}" lists the same option twice')
             else:
                 opt_norms = {norm_option(o) for o in opts}
         if "pick" not in sections:

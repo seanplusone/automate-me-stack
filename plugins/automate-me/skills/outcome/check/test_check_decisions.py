@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUTCOME = os.path.dirname(HERE)
@@ -123,6 +124,33 @@ expect("brief with no Kind needs no Your decisions", BASE.replace("- Kind: build
 expect("a present slot is checked on a search brief", with_decisions(decision(why=None), text=SEARCH), {DECISIONS})
 expect("a complete slot on a search brief passes", with_decisions(decision(), text=SEARCH), set())
 
+# Review round 1: placeholders in disguise, real whys that open with a marker word, and hostile input.
+for label, why in (("quoted angle marker", '"<your why>"'), ("angle marker with a note", "<your why here>"),
+                   ("marker then a comma", "TBD, ask the user"), ("three angle markers", "<why> <why> <why>"),
+                   ("fill-in note", "(user to fill in)"), ("the user will say", "the user will say"),
+                   ("nested angle marker", "<add <the reason> here>"), ("quoted tbd", '"tbd"')):
+    expect(f"why {label} fails", with_decisions(decision(why=why)), {DECISIONS})
+for why in ("None of us want to run a server", "Unknown load, so one file is fine", "Todo lists stay small here",
+            "NA region users only, one laptop", "Требует меньше ресурсов", '"it runs on my laptop"',
+            "x < y here and y > z there"):
+    expect(f"real why passes: {why}", with_decisions(decision(why=why)), set())
+expect("the same option twice fails", with_decisions(decision(options="sqlite (a); SQLite (b)")), {DECISIONS})
+expect("a note in parentheses may hold a semicolon",
+       with_decisions(decision(options="sqlite (fast; cheap); postgres (slow)")), set())
+expect("a note in parentheses may hold the word Why",
+       with_decisions(decision(options="sqlite (why: cheap); postgres (why: slow)")), set())
+expect("none needed with a template reason fails", with_decisions(label="- Your decisions: none needed: <reason>"), {DECISIONS})
+expect("none needed with dots fails", with_decisions(label="- Your decisions: none needed: ..."), {DECISIONS})
+expect("none needed with two words fails", with_decisions(label="- Your decisions: none needed: stack fixed"), {DECISIONS})
+RAN.append("hostile input is checked in linear time")
+for hostile in (decision(options="(" * 100000 + "; b", pick="b"), decision(why="x " * 50000 + "<"),
+                decision(options="a (" * 30000 + "; b", pick="b")):
+    started = time.time()
+    check(with_decisions(hostile))
+    if time.time() - started > 2:
+        FAILS.append("hostile input took more than 2 seconds")
+        break
+
 # m5: the docs say it.
 def read(*parts):
     with open(os.path.join(*parts), encoding="utf-8") as handle:
@@ -145,6 +173,9 @@ for name in ("slots.md", "SKILL.md"):
     RAN.append(f"{name} says the bot never writes the why")
     if not re.search(r"never (writes|fills in) the why", text, re.I):
         FAILS.append(f"{name} does not say the bot never writes the why")
+    RAN.append(f"{name} says the check cannot tell who typed the why")
+    if not re.search(r"cannot tell who typed the why", text, re.I):
+        FAILS.append(f"{name} does not say the check cannot tell who typed the why")
     RAN.append(f"{name} says the report names the decision followed")
     if not re.search(r"decision followed", text, re.I):
         FAILS.append(f"{name} does not say the report names the decision followed")

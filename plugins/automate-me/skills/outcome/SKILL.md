@@ -128,7 +128,7 @@ Skills: propose skills that fit, from this plugin or the user's own. Examples: r
 
 ### Your decisions
 
-For big build or design work (`Kind` is `build` or `design`, and `Plan first` starts with `yes`), list 2 or 3 options with trade-offs for each big choice. Ask the user to pick an option and say why in the read-back. That ask counts toward the 3-question cap. Paste the user's own words as the Why. The bot never writes the why. When the user's ramble already states a pick and a reason, quote those words as the Why. The brief check fails while a why is missing, so ask the user and never fill it in. Write `none needed: <reason>` only when the work has no architecture or pattern choice. The build's report names the decision followed.
+For big build or design work (`Kind` is `build` or `design`, and `Plan first` starts with `yes`), list 2 or 3 options with trade-offs for each big choice. Ask the user to pick an option and say why in the read-back. That ask counts toward the 3-question cap. Paste the user's own words as the Why. The bot never writes the why. When the user's ramble already states a pick and a reason, quote those words as the Why. The brief check fails while a why is missing, so ask the user and never fill it in. The check cannot tell who typed the why, so a reviewer reads it. Write `none needed: <reason>` only when the work has no architecture or pattern choice. The build's report names the decision followed.
 
 ## 3. Mark unknowns, never guess
 
