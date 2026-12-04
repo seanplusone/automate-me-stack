@@ -74,7 +74,7 @@ How each pile lands in the brief:
 
 Use the slots in [references/slots.md](references/slots.md), under Score the slots. Read them there; this skill does not restate them. The brief adds five slots of its own: Workstream, Kind, Skills, Parking lot and Unknowns. Decision is split out of Goal so it can be marked unknown on its own line.
 
-Ask for the workstream first, before filling other slots. The workstream question comes before the read-back and does not count toward its 3-question cap. From the current folder, look for `briefs/WORKSTREAMS` in that folder and in each parent, and offer the names in the first list you find. Lines starting with `#` are comments and are not offered as names. If no list is found, ask the user before creating `briefs/WORKSTREAMS`, and never create that file on your own. Then write the brief yourself to `<that-briefs-folder>/<workstream>/<feature>.md`, beside the list, one line per slot. Do not leave the path for the caller to invent. Use the labels exactly as the template shows them. A note in brackets after a label, as in `- Taste (flag, don't filter):`, is allowed. Workstream is required, and every other slot except Kind is required.
+Ask for the workstream first, before filling other slots. The workstream question comes before the read-back and does not count toward its 3-question cap. From the current folder, look for `briefs/WORKSTREAMS` in that folder and in each parent, and offer the names in the first list you find. Lines starting with `#` are comments and are not offered as names. If no list is found, ask the user before creating `briefs/WORKSTREAMS`, and never create that file on your own. Then write the brief yourself to `<that-briefs-folder>/<workstream>/<feature>.md`, beside the list, one line per slot. Do not leave the path for the caller to invent. Use the labels exactly as the template shows them. A note in brackets after a label, as in `- Taste (flag, don't filter):`, is allowed. Workstream is required, and every other slot except Kind, Design facts, Signed-off and Your decisions is required. Your decisions is required when Kind is build or design and Plan first starts with yes.
 
 Once Kind is ui, ask for the design facts file path right away, before filling other slots. If none exists, offer to start one in the project's own repo, never in this plugin. Like the workstream question, this ask does not count toward the 3-question cap.
 
@@ -87,6 +87,8 @@ Once Kind is ui, ask for the design facts file path right away, before filling o
 - Goal: <what to do>
 - Decision: <what the user will decide with the result>
 - Context: <what exists: repo, files, links, prior decisions>
+- Your decisions:
+  - <name>: Options: <A (trade-off)>; <B (trade-off)>. Pick: <option>. Why: <user's one-line why>
 - Must-haves:
   - [m1] <checkable rule>
   - [m2] <rule proved by the full suite>
@@ -124,6 +126,10 @@ Plan first is the agent's call, never a question for the user. Write `yes: <what
 
 Skills: propose skills that fit, from this plugin or the user's own. Examples: review-prd for a PRD (it has a light pass), review-pr for a PR, explain-doc for a long doc, write-edd for a design, decode-ask for a colleague's message. Do not run any of them yet. If the speaker wants what worked saved, say so here too; the Learn section below has the steps.
 
+### Your decisions
+
+For big build or design work (`Kind` is `build` or `design`, and `Plan first` starts with `yes`), list 2 or 3 options with trade-offs for each big choice. Ask the user to pick an option and say why in the read-back. That ask counts toward the 3-question cap. Paste the user's own words as the Why. The bot never writes the why. When the user's ramble already states a pick and a reason, quote those words as the Why. The brief check fails while a why is missing, so ask the user and never fill it in. A why fails when it is empty, a bracketed template such as `<why>`, a marker such as tbd, only a note such as `ask the user`, or under 3 words. The options must differ, and the pick must name one of them. The check cannot tell who typed the why, so a reviewer reads it. Write `none needed: <reason>` only when the work has no architecture or pattern choice. The build's report names the decision followed.
+
 ## 3. Mark unknowns, never guess
 
 A slot the speaker did not fill is written `unknown: <the one question that fills it>?`. List every unknown again under Unknowns. A gap filled with a plausible guess is worse than an honest unknown, because nobody checks a guess.
@@ -141,7 +147,7 @@ Then apply the trap list in references/slots.md to the brief, one line per trap 
 - Vague scope ("the PRD", "the repo") names a link, path or branch, or becomes an unknown.
 - A check that needs a tool (a browser, images, a test run) names it.
 
-Run `python3 "$SKILL_DIR"/check/check_brief.py <brief.md>` and fix what it flags. It checks the shape. Every slot is present once and filled, and Plan first says yes or none needed. Every unknown has a question and no default beside it. Tagged items sit in their slots, there are at most 3 questions, and no slot is only an adjective. Every Must-haves rule has a unique id paired with one backticked Verify command. Given the file path, it walks up from the brief's folder, looks for `briefs/WORKSTREAMS` at each directory, and checks the Workstream field against the parent folder and that list. Path checks that cannot run print SKIP, not PASS. If `briefs/WORKSTREAMS` is missing, it fails with a message to ask the user before creating the file. Run `python3 "$SKILL_DIR"/../shared/check_writing.py <brief.md>` and rewrite the lines it flags.
+Run `python3 "$SKILL_DIR"/check/check_brief.py <brief.md>` and fix what it flags. It checks the shape. Every slot is present once and filled, and Plan first says yes or none needed. Every unknown has a question and no default beside it. Tagged items sit in their slots, there are at most 3 questions, and no slot is only an adjective. Every Must-haves rule has a unique id paired with one backticked Verify command. When Kind is build or design with Plan first yes, or when Your decisions is present, it checks options, pick, and a real why. Given the file path, it walks up from the brief's folder, looks for `briefs/WORKSTREAMS` at each directory, and checks the Workstream field against the parent folder and that list. Path checks that cannot run print SKIP, not PASS. If `briefs/WORKSTREAMS` is missing, it fails with a message to ask the user before creating the file. Run `python3 "$SKILL_DIR"/../shared/check_writing.py <brief.md>` and rewrite the lines it flags.
 
 ## 4. Read back
 
