@@ -16,7 +16,7 @@ FAILS = []
 EXPECTED = {
     "breakdown", "check-palette", "decode-ask", "explain-doc",
     "open-pr", "outcome", "query-db", "review-pr",
-    "review-prd", "setup", "split-pr", "verify-web", "working-rules",
+    "review-prd", "setup", "split-pr", "start-project", "verify-web", "working-rules",
     "write-edd", "write-for",
 }
 REMOVED = ("brief-check", "review-prd-light", "write-for-pm", "write-for-engineer")
