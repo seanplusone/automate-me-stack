@@ -1,5 +1,13 @@
 {
   "name": "react-ts",
+  "manifest": {
+    "file": "package.json",
+    "scripts_key": "scripts",
+    "deps_key": "dependencies",
+    "skip_dirs": [
+      "node_modules"
+    ]
+  },
   "required_dirs": [
     "src/features",
     "src/api",

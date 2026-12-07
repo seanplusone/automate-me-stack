@@ -2,7 +2,7 @@
 """Scaffold a new project from a start-project preset.
 
 Usage:
-  python3 scaffold.py <target> --preset <name> --name <app-name> [--shared-state no|yes]
+  python3 scaffold.py <target> --preset <name> --name <app-name> [--shared-state no|yes] [--presets-dir <dir>]
 """
 import argparse
 import json
@@ -53,18 +53,23 @@ def merge_shared_dependencies(target, preset_meta):
     extra_deps = preset_meta.get("shared_state", {}).get("dependencies", {})
     if not extra_deps:
         return
-    pkg_path = os.path.join(target, "package.json")
-    if not os.path.isfile(pkg_path):
+    manifest = preset_meta["manifest"]
+    manifest_file = manifest.get("file")
+    deps_key = manifest.get("deps_key")
+    if not manifest_file or not deps_key or not manifest_file.endswith(".json"):
         return
-    with open(pkg_path, encoding="utf-8") as f:
-        pkg = json.load(f)
-    deps = pkg.get("dependencies")
+    manifest_path = os.path.join(target, manifest_file)
+    if not os.path.isfile(manifest_path):
+        return
+    with open(manifest_path, encoding="utf-8") as f:
+        data = json.load(f)
+    deps = data.get(deps_key)
     if not isinstance(deps, dict):
         deps = {}
     deps.update(extra_deps)
-    pkg["dependencies"] = dict(sorted(deps.items()))
-    with open(pkg_path, "w", encoding="utf-8") as f:
-        json.dump(pkg, f, indent=2)
+    data[deps_key] = dict(sorted(deps.items()))
+    with open(manifest_path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
         f.write("\n")
 
 
@@ -72,11 +77,16 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Scaffold a new project from a preset.")
     parser.add_argument("target", help="Target directory (must be new or empty).")
     parser.add_argument("--preset", required=True, help="Preset name under presets/.")
-    parser.add_argument("--name", required=True, help="npm package name for the new app.")
+    parser.add_argument("--name", required=True, help="Name for the new app.")
     parser.add_argument(
         "--shared-state",
         default="no",
         help="Include shared client state overlay: no or yes (default: no).",
+    )
+    parser.add_argument(
+        "--presets-dir",
+        default=PRESETS_DIR,
+        help="Directory containing preset folders (default: presets/ beside this script).",
     )
     args = parser.parse_args(argv)
 
@@ -91,13 +101,23 @@ def main(argv=None):
     if os.sep in args.preset or "/" in args.preset or args.preset in ("", ".", ".."):
         return die(f"invalid --preset {args.preset!r}")
 
-    preset_dir = os.path.join(PRESETS_DIR, args.preset)
+    preset_dir = os.path.join(args.presets_dir, args.preset)
     preset_json = os.path.join(preset_dir, "preset.json")
     base_dir = os.path.join(preset_dir, "base")
     if not os.path.isdir(preset_dir) or not os.path.isfile(preset_json) or not os.path.isdir(base_dir):
         return die(f"preset not found: {args.preset}")
 
+    with open(preset_json, encoding="utf-8") as f:
+        preset_meta = json.load(f)
+
+    manifest = preset_meta.get("manifest")
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("file"), str) or not manifest["file"]:
+        return die(f"preset {args.preset!r} has no manifest block")
+
     target = args.target
+    target_stripped = target.rstrip(os.sep) or target
+    if os.path.islink(target) or os.path.islink(target_stripped):
+        return die(f"target path is a symlink: {target}")
     if os.path.exists(target):
         if not os.path.isdir(target):
             return die(f"target exists and is not a directory: {target}")
@@ -105,9 +125,6 @@ def main(argv=None):
             return die(f"target directory is not empty: {target}")
     else:
         os.makedirs(target, exist_ok=True)
-
-    with open(preset_json, encoding="utf-8") as f:
-        preset_meta = json.load(f)
 
     created = set()
     copy_tree(base_dir, target, args.name, created)

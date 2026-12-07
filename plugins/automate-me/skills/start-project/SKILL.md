@@ -7,7 +7,7 @@ description: Scaffold a new app or repo with feature folders, one api folder, on
 
 Give every new app the same layout at kickoff. Each app gets feature folders, one api folder for all network calls, and one config place for environment values. Tests sit beside the code. Typecheck, lint, test scripts and CI work from day one.
 
-The structure is stack-neutral. A preset maps that layout to concrete files. Only `presets/react-ts/` ships today. To add another stack, add a folder under `presets/` with a `preset.json` file plus `base/` (and optional `shared-state/`) files.
+The structure is stack-neutral. A preset maps that layout to concrete files. Only `presets/react-ts/` ships today. To add another stack, add a folder under `presets/` with a `preset.json` file plus `base/` and optional `shared-state/` files. The `manifest` block in `preset.json` is how a preset for another stack declares its manifest file, scripts key, dependencies key and skip folders.
 
 `$SKILL_DIR` is this skill's directory.
 
@@ -49,9 +49,11 @@ python3 "$SKILL_DIR"/check/check_kickoff.py <target> --preset react-ts --shared-
 
 | Rule | Scope | What it blocks |
 |---|---|---|
-| Network calls only in `src/api` | `src/**` outside `src/api/**` | `fetch`, `window.fetch`, `globalThis.fetch`, `axios` |
-| No RTK Query | Everywhere, including `src/api` | `@reduxjs/toolkit/query` and `@reduxjs/toolkit/query/*` |
-| No api imports in slices | `src/store/**`, `*Slice.ts`, `*Slice.tsx` | Any import from `**/api` or `**/api/**` |
+| Network calls only in `src/api` | All linted files outside `src/api/**` | Direct `fetch`, `window.fetch`, `self.fetch`, `globalThis.fetch`, `axios` imports |
+| No RTK Query | Every linted file, including `src/api` and slices | Static `import`, dynamic `import()` and `require()` of `@reduxjs/toolkit/query` or `@reduxjs/toolkit/query/*` |
+| No api imports in slices | `src/store/**` and `src/**/*Slice.*` | Static `import`, dynamic `import()` and `require()` of `src/api` |
+
+Lint checks `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs` and `.cjs` files, and ignores `dist`, `node_modules` and `coverage`. It does not catch aliasing, for example `const { fetch: f } = window`, or building an import path from a variable.
 
 ## What it does not do
 
@@ -61,5 +63,5 @@ python3 "$SKILL_DIR"/check/check_kickoff.py <target> --preset react-ts --shared-
 
 ## Tests
 
-- `check/test_check_kickoff.py` checks `scaffold.py` and `check/check_kickoff.py` on both cases without Node.
-- `check/test_start_project.py` runs `npm install`, typecheck, lint, tests and planted lint failures. It prints `SKIP` without Node 22.12 or later, and fails instead with `--require-node`.
+- `check/test_check_kickoff.py`, `check/test_non_npm_preset.py` and `check/test_scaffold_guards.py` run without Node.
+- `check/test_start_project.py` and `check/test_lint_gaps.py` require Node `^22.22.2`, `^24.15.0` or `26` and later. They print `SKIP` outside that range, and fail instead with `--require-node`.

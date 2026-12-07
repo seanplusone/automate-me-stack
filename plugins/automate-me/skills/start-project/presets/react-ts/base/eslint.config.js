@@ -2,6 +2,12 @@ import js from "@eslint/js";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
+const allFiles = ["**/*.{ts,tsx,js,jsx,mjs,cjs}"];
+const sliceFiles = [
+  "src/store/**/*.{ts,tsx,js,jsx,mjs,cjs}",
+  "src/**/*Slice.{ts,tsx,js,jsx,mjs,cjs}",
+];
+
 const networkMessage =
   "Network calls live in src/api. Call a function from src/api through a TanStack Query hook.";
 const rtkQueryMessage =
@@ -20,12 +26,37 @@ const sliceApiPatterns = [
   { group: ["**/api", "**/api/**"], message: sliceApiMessage },
 ];
 
+const rtkQuerySyntax = [
+  {
+    selector:
+      "ImportExpression[source.value=/^@reduxjs\\/toolkit\\/query(\\/|$)/]",
+    message: rtkQueryMessage,
+  },
+  {
+    selector:
+      "CallExpression[callee.name='require'][arguments.0.value=/^@reduxjs\\/toolkit\\/query(\\/|$)/]",
+    message: rtkQueryMessage,
+  },
+];
+
+const sliceApiSyntax = [
+  {
+    selector: "ImportExpression[source.value=/(^|\\/)api(\\/|$)/]",
+    message: sliceApiMessage,
+  },
+  {
+    selector:
+      "CallExpression[callee.name='require'][arguments.0.value=/(^|\\/)api(\\/|$)/]",
+    message: sliceApiMessage,
+  },
+];
+
 export default [
-  { ignores: ["dist", "node_modules"] },
+  { ignores: ["dist", "node_modules", "coverage"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ["**/*.{ts,tsx,js,jsx}"],
+    files: allFiles,
     languageOptions: {
       globals: globals.browser,
     },
@@ -37,10 +68,11 @@ export default [
           patterns: rtkQueryPatterns,
         },
       ],
+      "no-restricted-syntax": ["error", ...rtkQuerySyntax],
     },
   },
   {
-    files: ["src/**/*.{ts,tsx,js,jsx}"],
+    files: allFiles,
     ignores: ["src/api/**"],
     rules: {
       "no-restricted-globals": [
@@ -50,6 +82,7 @@ export default [
       "no-restricted-properties": [
         "error",
         { object: "window", property: "fetch", message: networkMessage },
+        { object: "self", property: "fetch", message: networkMessage },
         { object: "globalThis", property: "fetch", message: networkMessage },
       ],
       "no-restricted-imports": [
@@ -59,10 +92,11 @@ export default [
           patterns: rtkQueryPatterns,
         },
       ],
+      "no-restricted-syntax": ["error", ...rtkQuerySyntax],
     },
   },
   {
-    files: ["src/store/**/*.{ts,tsx,js,jsx}", "src/**/*Slice.{ts,tsx,js,jsx}"],
+    files: sliceFiles,
     rules: {
       "no-restricted-imports": [
         "error",
@@ -71,6 +105,7 @@ export default [
           patterns: [...rtkQueryPatterns, ...sliceApiPatterns],
         },
       ],
+      "no-restricted-syntax": ["error", ...rtkQuerySyntax, ...sliceApiSyntax],
     },
   },
 ];

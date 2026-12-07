@@ -2,7 +2,7 @@
 """Check that a scaffolded project matches its preset structure.
 
 Usage:
-  python3 check/check_kickoff.py <project-dir> --preset <name> [--shared-state no|yes]
+  python3 check/check_kickoff.py <project-dir> --preset <name> [--shared-state no|yes] [--presets-dir <dir>]
 """
 import argparse
 import fnmatch
@@ -24,12 +24,13 @@ def matches_any(filename, globs):
     return any(fnmatch.fnmatch(filename, pat) for pat in globs)
 
 
-def find_test_beside_code(project_dir, root_rel, test_globs):
+def find_test_beside_code(project_dir, root_rel, test_globs, skip_dirs):
     search_root = os.path.join(project_dir, root_rel)
     if not os.path.isdir(search_root):
         return None
+    skip = set(skip_dirs)
     for dirpath, dirnames, filenames in os.walk(search_root):
-        dirnames[:] = sorted(d for d in dirnames if d != "node_modules")
+        dirnames[:] = sorted(d for d in dirnames if d not in skip)
         tests = sorted(f for f in filenames if matches_any(f, test_globs))
         if not tests:
             continue
@@ -54,6 +55,11 @@ def main(argv=None):
         default="no",
         help="Check shared client state requirements too: no or yes (default: no).",
     )
+    parser.add_argument(
+        "--presets-dir",
+        default=PRESETS_DIR,
+        help="Directory containing preset folders (default: presets/ in the skill folder).",
+    )
     args = parser.parse_args(argv)
 
     if args.shared_state not in ("no", "yes"):
@@ -65,12 +71,20 @@ def main(argv=None):
     if os.sep in args.preset or "/" in args.preset or args.preset in ("", ".", ".."):
         return die(f"invalid --preset {args.preset!r}")
 
-    preset_json = os.path.join(PRESETS_DIR, args.preset, "preset.json")
+    preset_json = os.path.join(args.presets_dir, args.preset, "preset.json")
     if not os.path.isfile(preset_json):
         return die(f"preset not found: {args.preset}")
 
     with open(preset_json, encoding="utf-8") as f:
         meta = json.load(f)
+
+    manifest = meta.get("manifest")
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("file"), str) or not manifest["file"]:
+        return die(f"preset {args.preset!r} has no manifest block")
+
+    manifest_file = manifest["file"]
+    scripts_key = manifest.get("scripts_key")
+    skip_dirs = set(manifest.get("skip_dirs", []))
 
     shared = meta.get("shared_state", {}) if args.shared_state == "yes" else {}
     required_dirs = list(meta.get("required_dirs", [])) + list(shared.get("required_dirs", []))
@@ -97,29 +111,29 @@ def main(argv=None):
         ok = os.path.isfile(os.path.join(args.project_dir, rel))
         report(ok, f"file {rel}", "" if ok else "missing")
 
-    pkg_path = os.path.join(args.project_dir, "package.json")
+    manifest_path = os.path.join(args.project_dir, manifest_file)
     scripts = {}
-    pkg_error = ""
-    if os.path.isfile(pkg_path):
+    manifest_error = ""
+    if os.path.isfile(manifest_path):
         try:
-            with open(pkg_path, encoding="utf-8") as f:
-                pkg = json.load(f)
-            raw_scripts = pkg.get("scripts")
+            with open(manifest_path, encoding="utf-8") as f:
+                manifest_data = json.load(f)
+            raw_scripts = manifest_data.get(scripts_key) if scripts_key else None
             if isinstance(raw_scripts, dict):
                 scripts = raw_scripts
             else:
-                pkg_error = "package.json has no scripts object"
+                manifest_error = f"{manifest_file} has no {scripts_key} object"
         except (OSError, ValueError) as exc:
-            pkg_error = f"could not read package.json ({exc})"
+            manifest_error = f"could not read {manifest_file} ({exc})"
     else:
-        pkg_error = "package.json is missing"
+        manifest_error = f"{manifest_file} is missing"
 
     for name in required_scripts:
         val = scripts.get(name)
         ok = isinstance(val, str) and bool(val.strip())
-        report(ok, f"script {name}", "" if ok else (pkg_error or "missing from package.json"))
+        report(ok, f"script {name}", "" if ok else (manifest_error or f"missing from {manifest_file}"))
 
-    found_test = find_test_beside_code(args.project_dir, tests_beside, test_globs)
+    found_test = find_test_beside_code(args.project_dir, tests_beside, test_globs, skip_dirs)
     if found_test:
         report(True, "test beside the code", found_test)
     else:
