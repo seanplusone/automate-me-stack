@@ -10,6 +10,7 @@ Find where you are in the work, then type the command. Every skill drafts for yo
 | Unpack a colleague's ask | `/automate-me:decode-ask` | One short page with what they want decided, each claim, each proposal, and each test. Nothing runs until you say go. |
 | Set the project up | `/automate-me:setup` | Your databases, tracker, test commands and local app detected and confirmed, then written to `.claude/`. Run it again to change anything. |
 | Check a page's colors | `/automate-me:check-palette <url or page.html>` | One line for each large background that is beige or off your palette, then OK or FAIL. It needs Python Playwright with Chromium and no project setup. |
+| Start a new app | `/automate-me:start-project` | A fresh repo with feature folders, one `src/api` place, tests beside the code, lint rules and CI from day one. It asks one size question before scaffolding. |
 
 Project briefs live at `briefs/<workstream>/<feature>.md`, with allowed names listed in `briefs/WORKSTREAMS`.
 

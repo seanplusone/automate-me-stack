@@ -1,0 +1,38 @@
+{
+  "name": "react-ts",
+  "required_dirs": [
+    "src/features",
+    "src/api",
+    "src/config",
+    ".github/workflows"
+  ],
+  "required_files": [
+    "package.json",
+    "src/api/queryKeys.ts",
+    ".github/workflows/ci.yml",
+    "tsconfig.json",
+    "eslint.config.js"
+  ],
+  "scripts": [
+    "typecheck",
+    "lint",
+    "test"
+  ],
+  "tests_beside": "src",
+  "test_globs": [
+    "*.test.ts",
+    "*.test.tsx"
+  ],
+  "shared_state": {
+    "required_dirs": [
+      "src/store"
+    ],
+    "required_files": [
+      "src/store/index.ts"
+    ],
+    "dependencies": {
+      "@reduxjs/toolkit": "2.16.0",
+      "react-redux": "9.3.1"
+    }
+  }
+}
