@@ -62,7 +62,7 @@ Lint does not catch these. Review them by hand:
 - A dynamic `import("axios")`.
 - An axios subpath import, such as `axios/dist/node/axios.cjs`.
 - A template-literal dynamic import, such as ``import(`@reduxjs/toolkit/query`)``.
-- Aliasing, for example `const { fetch: f } = window`.
+- Aliasing, for example `const f = Reflect.get(window, "fetch")`.
 - An import path built from a variable.
 
 ## What it does not do
