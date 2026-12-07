@@ -40,7 +40,7 @@ python3 "$SKILL_DIR"/check/check_kickoff.py <target> --preset react-ts --shared-
 ## React and TypeScript rules
 
 - TanStack Query owns server data.
-- RTK Query is not offered, and lint blocks it.
+- RTK Query is not offered. Lint blocks its static import, its string-literal dynamic `import()` and its `require()`.
 - On a `yes`, Redux Toolkit slices with `createEntityAdapter` hold client state only, such as drafts, editor state and UI state.
 - Slices never import from `src/api` and never hold server data.
 - Query keys come only from `src/api/queryKeys.ts`.
@@ -49,11 +49,21 @@ python3 "$SKILL_DIR"/check/check_kickoff.py <target> --preset react-ts --shared-
 
 | Rule | Scope | What it blocks |
 |---|---|---|
-| Network calls only in `src/api` | All linted files outside `src/api/**` | Direct `fetch`, `window.fetch`, `self.fetch`, `globalThis.fetch`, `axios` imports |
-| No RTK Query | Every linted file, including `src/api` and slices | Static `import`, dynamic `import()` and `require()` of `@reduxjs/toolkit/query` or `@reduxjs/toolkit/query/*` |
-| No api imports in slices | `src/store/**` and `src/**/*Slice.*` | Static `import`, dynamic `import()` and `require()` of `src/api` |
+| Network calls only in `src/api` | All linted files outside `src/api/**` | Direct `fetch`, `window.fetch`, `self.fetch`, `globalThis.fetch`, and static imports of the `axios` package |
+| No RTK Query | Every linted file, including `src/api` and slices | Static `import`, string-literal dynamic `import()` and `require()` of `@reduxjs/toolkit/query` or `@reduxjs/toolkit/query/*` |
+| No api imports in slices | `src/store/**` and `src/**/*Slice.*` | Static `import`, string-literal dynamic `import()` and `require()` of `src/api` |
 
-Lint checks `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs` and `.cjs` files, and ignores `dist`, `node_modules` and `coverage`. It does not catch aliasing, for example `const { fetch: f } = window`, or building an import path from a variable.
+Lint checks `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs` and `.cjs` files, and ignores `dist`, `node_modules` and `coverage`.
+
+## Limits
+
+Lint does not catch these. Review them by hand:
+
+- A dynamic `import("axios")`.
+- An axios subpath import, such as `axios/dist/node/axios.cjs`.
+- A template-literal dynamic import, such as ``import(`@reduxjs/toolkit/query`)``.
+- Aliasing, for example `const { fetch: f } = window`.
+- An import path built from a variable.
 
 ## What it does not do
 

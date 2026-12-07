@@ -7,6 +7,7 @@ Usage:
 import argparse
 import json
 import os
+from pathlib import PurePath
 import re
 import sys
 
@@ -15,6 +16,13 @@ PRESETS_DIR = os.path.join(HERE, "presets")
 VALID_NAME = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 DONE_MARKER = re.compile(r"^// done: ")
 
+
+def last_component(path):
+    """The path with trailing separators and trailing '.' parts removed, without resolving links."""
+    parts = list(PurePath(path).parts)
+    while len(parts) > 1 and parts[-1] == ".":
+        parts.pop()
+    return os.path.join(*parts)
 
 def die(msg):
     print(f"ERROR: {msg}", file=sys.stderr)
@@ -115,8 +123,7 @@ def main(argv=None):
         return die(f"preset {args.preset!r} has no manifest block")
 
     target = args.target
-    target_stripped = target.rstrip(os.sep) or target
-    if os.path.islink(target) or os.path.islink(target_stripped):
+    if os.path.islink(last_component(target)):
         return die(f"target path is a symlink: {target}")
     if os.path.exists(target):
         if not os.path.isdir(target):
