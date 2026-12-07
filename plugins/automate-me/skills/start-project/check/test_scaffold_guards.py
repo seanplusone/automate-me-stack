@@ -54,6 +54,35 @@ def main():
         expect("scaffold exits 2 on a dangling symlink target", code == 2 and "symlink" in out, f"exit {code}: {out[-300:]}")
         expect("a dangling symlink target creates nothing", not os.path.exists(os.path.join(TMP, "nowhere")))
 
+        # Round 3: a link named with a trailing slash or dot must not slip through.
+        for i, suffix in enumerate(("/.", "/", "/./")):
+            real_i = os.path.join(TMP, f"real-{i}")
+            link_i = os.path.join(TMP, f"link-{i}")
+            os.makedirs(real_i)
+            os.symlink(real_i, link_i)
+            code, out = run(link_i + suffix)
+            expect(f"scaffold exits 2 on a symlink target spelled with {suffix!r}",
+                   code == 2 and "symlink" in out, f"exit {code}: {out[-300:]}")
+            expect(f"nothing is written through the symlink spelled with {suffix!r}",
+                   os.listdir(real_i) == [], str(os.listdir(real_i)))
+            d2 = os.path.join(TMP, f"dangle-{i}")
+            nowhere = os.path.join(TMP, f"nowhere-{i}")
+            os.symlink(nowhere, d2)
+            code, out = run(d2 + suffix)
+            expect(f"scaffold exits 2 on a dangling symlink spelled with {suffix!r}",
+                   code == 2 and "symlink" in out, f"exit {code}: {out[-300:]}")
+            expect(f"a dangling symlink spelled with {suffix!r} creates nothing", not os.path.lexists(nowhere))
+
+        # A new folder under a real parent still scaffolds, and a new folder under a symlink parent is allowed.
+        sub = os.path.join(TMP, "parent", "child")
+        os.makedirs(os.path.join(TMP, "parent"))
+        code, out = run(sub + "/")
+        expect("a normal new target with a trailing slash scaffolds", code == 0, out[-300:])
+        parent_link = os.path.join(TMP, "parent-link")
+        os.symlink(os.path.join(TMP, "parent"), parent_link)
+        code, out = run(os.path.join(parent_link, "other"))
+        expect("a new folder under a symlink parent scaffolds", code == 0, out[-300:])
+
         plain = os.path.join(TMP, "plain")
         code, out = run(plain)
         expect("a normal new target still scaffolds", code == 0 and os.path.isfile(os.path.join(plain, "package.json")), out[-300:])
