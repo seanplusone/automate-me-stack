@@ -3,7 +3,7 @@
 
 Scaffolds the react-ts cases in cases/ into temp folders, installs them with npm, and runs
 typecheck, lint and test. Then it plants each file in cases/planted/ and expects lint to fail.
-With no ids it runs d1 to d5. It prints SKIP without node 22.12 or later and npm, and fails
+With no ids it runs d1 to d5. It prints SKIP without a supported node (^22.22.2, ^24.15.0 or 26 and later) and npm, and fails
 instead with --require-node.
 """
 import json
@@ -38,8 +38,9 @@ def node_ok():
         return False, "node and npm are not on PATH"
     out = subprocess.run(["node", "--version"], capture_output=True, text=True).stdout.strip()
     m = re.match(r"v(\d+)\.(\d+)", out)
-    if not m or (int(m.group(1)), int(m.group(2))) < (22, 12):
-        return False, f"node {out or 'unknown'} is older than 22.12"
+    ver = tuple(int(x) for x in re.findall(r"\d+", out)[:3]) if m else ()
+    if len(ver) < 3 or not (ver >= (26, 0, 0) or (24, 15, 0) <= ver < (25, 0, 0) or (22, 22, 2) <= ver < (23, 0, 0)):
+        return False, f"node {out or 'unknown'} is outside ^22.22.2 || ^24.15.0 || >=26"
     return True, ""
 
 

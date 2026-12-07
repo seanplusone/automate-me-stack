@@ -1,0 +1,19 @@
+{
+  "name": "make-app",
+  "manifest": {
+    "file": "tasks.json",
+    "scripts_key": "targets",
+    "deps_key": "requires",
+    "skip_dirs": [".venv"]
+  },
+  "required_dirs": ["src"],
+  "required_files": ["tasks.json"],
+  "scripts": ["test", "lint"],
+  "tests_beside": "src",
+  "test_globs": ["*_spec.py"],
+  "shared_state": {
+    "required_dirs": ["state"],
+    "required_files": ["state/store.py"],
+    "dependencies": {"statelib": "1.0.0"}
+  }
+}
