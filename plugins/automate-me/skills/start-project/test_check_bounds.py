@@ -81,6 +81,8 @@ if os.path.isfile(skill):
 
 # done: d5
 for doc in ("README.md", "GUIDE.md"):
+    if not os.path.isfile(os.path.join(ROOT, doc)):
+        continue  # a copy of the skill folder, as the d3 broken-build run uses
     with open(os.path.join(ROOT, doc), encoding="utf-8") as handle:
         rows = [line for line in handle if line.startswith("|") and "start-project" in line]
     expect(f"{doc} has one start-project row", len(rows) == 1, str(len(rows)))
