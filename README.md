@@ -119,6 +119,7 @@ Every skill is named verb first and loads as `/automate-me:<name>`.
 | Load a set of working rules for this session | `working-rules` |
 | Turn a rough idea, a spoken ramble or a draft prompt into a checked brief an agent can run | `outcome` |
 | Break an idea into small items an agent can build and prove, on one page | `breakdown` |
+| Start a new project with roles, bounds and a check for each bound | `start-project` |
 
 The skills under `shared/skills/` run inside those, not on their own. Their names match the EDD steps they fill: `current-state`, `blast-radius`, `design-options` and `panel-check`.
 

@@ -46,6 +46,7 @@ These need `.claude/project-profile.md`, which `/automate-me:setup` writes. Tick
 | A lighter PRD pass | `/automate-me:review-prd` with the light pass | What is unclear or missing, plus points that contradict each other and scenarios nothing covers. |
 | Write one PM message | `/automate-me:write-for pm` | One draft a non-technical PM can answer. |
 | Break an idea into buildable parts | `/automate-me:breakdown <idea>` | One page with at most 8 small items in build order, each with a spec an agent can run. Ask "more on B" or "why is C after B?" to dig into one item. |
+| Start a project with guardrails | `/automate-me:start-project <framework>` | A generated starter with each folder's role, what it may and may not do, and one check per bound. A script plants a break for each bound and fails if a check misses. |
 | Design the change | `/automate-me:write-edd` | A draft EDD from the reviewed PRD, with today's code traced, the blast radius, and spikes run or marked blocked. |
 
 ## Good to know
