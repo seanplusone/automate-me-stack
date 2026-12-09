@@ -1,0 +1,24 @@
+{
+  "framework": "plain JavaScript, a made-up practice app",
+  "roles": {
+    "src/api": "talks to the server",
+    "src/features": "screens; gets data only through src/api",
+    "src/store": "client state only"
+  },
+  "bounds": [
+    {
+      "id": "only-api-fetches",
+      "folder": "src/features",
+      "rule": "Only src/api may call fetch.",
+      "plant": {"file": "src/features/list.js", "text": "fetch('/items');\n"},
+      "check": "python3 check.py no-fetch"
+    },
+    {
+      "id": "store-no-api",
+      "folder": "src/store",
+      "rule": "src/store must not import src/api.",
+      "plant": {"file": "src/store/state.js", "text": "import { getItems } from '../api/items';\n"},
+      "check": "python3 check.py store-no-api"
+    }
+  ]
+}
