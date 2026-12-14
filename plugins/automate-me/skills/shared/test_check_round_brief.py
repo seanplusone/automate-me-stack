@@ -78,6 +78,12 @@ def suite(check):
         case("two identical angles", [("  - high view from the ridge", "  - low view from the valley floor")], "Extra angles: need at least 2")
         case("a slot twice", [("- Goal: the houses", "- Goal: x\n- Goal: the houses")], "appears 2 times: Goal")
         case("the no-hand-make line reworded", [("Don't hand-make anything an asset or a built-in tool already gives you.", "Avoid hand-making things.")], "Don'ts: missing the line")
+        case("the main camera listed as an angle", [("  - high view from the ridge", "  - Main camera")], "Extra angles: need at least 2")
+        case("two self-compare limits", [("- Self-compare: up to 3\n", "- Self-compare: up to 3\n  - up to 9\n")], "Self-compare: limit must be")
+        case("a tbd with a period", [("- Goal: the houses read as a real hillside village, not a grid of boxes", "- Goal: TBD.")], "missing: Goal")
+        case("question marks as a done check", [("- Done check: the main render", "- Done check: ???\n- Notes: the main render")], "missing: Done check")
+        case("nothing as the files it may touch", [("- May touch:\n  - scene/village.py\n  - scene/placements.json\n", "- May touch: nothing\n")], "missing: May touch")
+        case("a bracket placeholder", [("  - Final scale: 60 houses across a 400 m by 300 m hillside", "  - Final scale: [how many]")], "Scale: missing Final scale")
         case("only the mandatory don't", [("  - Don't change the terrain or the lighting.\n", "")], "Don'ts: add at least one more")
 
         code, out = run(variant(tmp, [("  - Don't hand-make anything an asset or a built-in tool already gives you.", "  - dont hand-make anything an asset or a built-in tool already gives you")]))

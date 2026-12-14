@@ -35,13 +35,14 @@ LABELS = {
     "Reference", "Scale", "Goal", "Done check",
     "May touch", "Don'ts", "Extra angles", "Self-compare",
 }
-EMPTY_WORDS = {"", "none", "tbd", "todo", "n/a"}
+EMPTY_WORDS = {"", "none", "nothing", "tbd", "todo", "n/a", "na", "unknown"}
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 MANDATORY_DONT = "Don't hand-make anything an asset or a built-in tool already gives you."
 
 SLOT = re.compile(r"^- ([A-Za-z '-]+?):(.*)$")
 ITEM = re.compile(r"^\s+- (.*)$")
 SELF_COMPARE = re.compile(r"^up to (\d+)$", re.I)
+MAIN_CAMERA = re.compile(r"^\W*(the )?main (camera|view|angle|shot)\b", re.I)
 
 SCALE_PARTS = [
     "Final scale",
@@ -55,8 +56,8 @@ def straight(s):
 
 
 def is_empty(val):
-    s = val.strip()
-    return not s or s.startswith("<") or s.lower() in EMPTY_WORDS
+    s = val.strip().strip(".!?-_ ").lower()
+    return not s or s[0] in "<[" or s in EMPTY_WORDS
 
 
 def norm_line(s):
@@ -149,7 +150,7 @@ def check_angles(label, slot, root):
     vals = entries(slot)
     if not vals:
         return [f"missing: {label}"]
-    distinct = {norm_line(x) for x in vals}
+    distinct = {norm_line(x) for x in vals if not MAIN_CAMERA.match(x)}
     if len(distinct) < 2:
         return [f"Extra angles: need at least 2 different angles, found {len(distinct)}"]
     return []
@@ -159,7 +160,7 @@ def check_self_compare(label, slot, root):
     vals = entries(slot)
     if not vals:
         return [f"missing: {label}"]
-    val = vals[0].strip()
+    val = " | ".join(v.strip() for v in vals)
     m = SELF_COMPARE.fullmatch(re.sub(r"\s+", " ", val))
     if not m or not (1 <= int(m.group(1)) <= 3):
         return [f"Self-compare: limit must be `up to N` with N from 1 to 3, got: {val}"]

@@ -15,7 +15,7 @@ Copy these steps into the todolist word for word.
 ## Each round
 
 1. **Write the round brief** from [round-brief-shape.md](../round-brief-shape.md). It carries the reference image, a scale block, one goal, a done check, the files the agent may touch, the don'ts and the extra angles.
-2. **Check the brief.** Run `python3 "$SKILL_DIR"/../shared/check_round_brief.py <brief.md>`. Fix it until it prints PASS. Do not start the round on a FAIL.
+2. **Check the brief.** Run `check_round_brief.py <brief.md>` from the plugin's `shared/` folder, with Python 3. Fix it until it prints PASS. Do not start the round on a FAIL.
 3. **Run the agent.** Hand it the brief and the reference image as an image, not as a description. How you pass an image depends on the agent, so use its own docs.
 4. **Self-compare.** The agent renders, compares its render to the reference, and fixes what differs. At most 3 times. Then it hands back.
 5. **Render other angles.** At least 2 camera angles that are not the main one. This catches scenery faked to look right from one camera.

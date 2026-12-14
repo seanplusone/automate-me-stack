@@ -2,7 +2,7 @@
 
 A round brief holds one round of a scene build, so an agent gets one change, one reference image and one done check. Every part is checkable by script.
 
-Check a file with `python3 "$SKILL_DIR"/../shared/check_round_brief.py <brief.md> [--root DIR]`. It prints PASS or FAIL, names each missing part, and exits 1 on FAIL.
+Check a file with `check_round_brief.py <brief.md> [--root DIR]` from the plugin's `shared/` folder, with Python 3. It prints PASS or FAIL, names each missing part, and exits 1 on FAIL.
 
 ## Slots
 
