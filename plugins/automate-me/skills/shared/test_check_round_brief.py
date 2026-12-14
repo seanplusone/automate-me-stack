@@ -10,7 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CHECK = os.path.join(HERE, "check_round_brief.py")
 CASES = os.path.join(HERE, "cases", "round-brief")
 
-# fixture -> (needle, number of detail lines). One broken brief per required part.
+# fixture: (needle, number of detail lines). One broken brief per required part.
 BROKEN = {
     "no-reference.md": ("missing: Reference", 1),
     "no-scale.md": ("missing: Scale", 1),
