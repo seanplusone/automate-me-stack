@@ -4,7 +4,7 @@ Run: python3 shared/test_codex_install.py
 
 Codex CLI reads the Claude marketplace file .claude-plugin/marketplace.json and
 loads skills from the plugin's skills/ folder. The test checks those files and
-the Codex install steps in README.md.
+the install, update and remove code blocks under the README Codex heading.
 """
 import json
 import os
@@ -17,13 +17,51 @@ FAILS = []
 
 MARKETPLACE = "automate-me-stack"
 PLUGIN = "automate-me"
-README_COMMANDS = [
-    f"codex plugin marketplace add seanplusone/{MARKETPLACE}",
-    f"codex plugin add {PLUGIN}@{MARKETPLACE}",
-    f"codex plugin marketplace upgrade {MARKETPLACE}",
-    f"codex plugin remove {PLUGIN}@{MARKETPLACE}",
-    f"codex plugin marketplace remove {MARKETPLACE}",
-]
+README_HEADING = "### Install in Codex CLI"
+README_BLOCKS = {
+    "install": [
+        f"codex plugin marketplace add seanplusone/{MARKETPLACE}",
+        f"codex plugin add {PLUGIN}@{MARKETPLACE}",
+    ],
+    "update": [
+        f"codex plugin marketplace upgrade {MARKETPLACE}",
+        f"codex plugin remove {PLUGIN}@{MARKETPLACE}",
+        f"codex plugin add {PLUGIN}@{MARKETPLACE}",
+    ],
+    "remove": [
+        f"codex plugin remove {PLUGIN}@{MARKETPLACE}",
+        f"codex plugin marketplace remove {MARKETPLACE}",
+    ],
+}
+
+
+def codex_section(text):
+    """Lines under the Codex heading, up to the next heading."""
+    lines = text.splitlines()
+    if README_HEADING not in lines:
+        return None
+    body = []
+    for line in lines[lines.index(README_HEADING) + 1:]:
+        if re.match(r"#{1,6}\s", line):
+            break
+        body.append(line.strip())
+    return body
+
+
+def code_blocks(lines):
+    """Command lines of each fenced code block, in order."""
+    blocks, current = [], None
+    for line in lines:
+        if line.startswith("```"):
+            if current is None:
+                current = []
+            else:
+                blocks.append(current)
+                current = None
+        elif current is not None:
+            current.append(line)
+    return blocks
+
 
 
 def expect(name, ok, detail=""):
@@ -66,8 +104,12 @@ try:
         readme = handle.read()
 except OSError:
     readme = ""
-for command in README_COMMANDS:
-    expect(f"README has: {command}", re.search(r"^\s*" + re.escape(command) + r"\s*$", readme, re.M) is not None)
+section = codex_section(readme)
+expect(f"README has heading: {README_HEADING}", section is not None)
+blocks = code_blocks(section or [])
+for index, (name, commands) in enumerate(README_BLOCKS.items()):
+    found = blocks[index] if index < len(blocks) else None
+    expect(f"README Codex {name} block is: {' ; '.join(commands)}", found == commands, f"found {found}")
 
 if FAILS:
     for item in FAILS:
