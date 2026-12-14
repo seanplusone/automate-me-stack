@@ -10,6 +10,7 @@ Find where you are in the work, then type the command. Every skill drafts for yo
 | Unpack a colleague's ask | `/automate-me:decode-ask` | One short page with what they want decided, each claim, each proposal, and each test. Nothing runs until you say go. |
 | Set the project up | `/automate-me:setup` | Your databases, tracker, test commands and local app detected and confirmed, then written to `.claude/`. Run it again to change anything. |
 | Check a page's colors | `/automate-me:check-palette <url or page.html>` | One line for each large background that is beige or off your palette, then OK or FAIL. It needs Python Playwright with Chromium and no project setup. |
+| Build a visual or 3D scene | "build a scene", with the agent pointed at `shared/playbooks/build-a-scene.md` | One round at a time from a reference image you pick. Each round starts from a brief that `check_round_brief.py` must pass, renders other camera angles, and ends with a contact sheet for you to react to. |
 
 Project briefs live at `briefs/<workstream>/<feature>.md`, with allowed names listed in `briefs/WORKSTREAMS`.
 
