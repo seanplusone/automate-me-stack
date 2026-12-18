@@ -8,6 +8,8 @@ PRD  ->  review-prd  ->  PM answers  ->  write-edd  ->  you approve  ->  impleme
 
 New here? [GUIDE.md](GUIDE.md) says which skill to use when, and what to type.
 
+Big file reads are blocked by a hook. [docs/big-reads.md](docs/big-reads.md) explains the rule and the two options.
+
 ## How it works
 
 ### 1. From an idea to an approved Done
@@ -182,7 +184,7 @@ Nothing here needs pstack. If you have it installed, the spikes step in `write-e
 
 ## Layout
 
-Everything lives under `plugins/automate-me/skills/`:
+Skills live under `plugins/automate-me/skills/`, and hooks live under `plugins/automate-me/hooks/`:
 
 - `review-prd/` finds gaps in a PRD and runs `find-prd-collisions` on them. It also has a light pass for gaps only, with no code checks. It checks every question and every rewrite against the PRD and the product's code, and uses the PRD's own names. Engineering questions and defects go to a separate list. It asks the PM only what the engineer would otherwise have to guess, one situation per question with no proposed answers. The questions go in one block from `templates/open-questions.md`, added at the bottom of the PRD. `cases/crm-sync-sample` scores it on an invented PRD.
 - `write-edd/` writes a draft EDD with blast radius, evidence, spikes (run or blocked with a reason) and two mermaid diagrams built from the delta list. `cases/order-sync` is an invented PHP repo and PRD, scored by `check/check_all.sh`.
@@ -213,6 +215,7 @@ Everything lives under `plugins/automate-me/skills/`:
   - `skills/panel-check`: several reviewers with different lenses, a skeptic, and a blind judge mode for scoring.
   - `playbooks/learn-from-run.md`: turns misses into proposed rules. A person approves each one.
   - `check_shared.py`: fails when a `../` path or link does not resolve, when a shared skill names the skill that calls it, or when a script is not called as `"$SKILL_DIR"/<path>`.
+- `plugins/automate-me/hooks/` holds `hooks.json` and `read_size_hook.py`, which call `shared/check_read_size.py` to block oversized reads.
 
 ## Checks
 
