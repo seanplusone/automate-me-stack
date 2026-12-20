@@ -1,6 +1,7 @@
 """Checks the shape of a brief written by the outcome skill.
 
 Usage: python3 check/check_brief.py <brief.md>
+From Python: check(text, path=None). Passing path runs the workstream location checks; omitting it skips them.
 
 A slot is a top-level line `- <Label>: <value>`. A note in brackets after the label is allowed, as in
 `- Taste (flag, don't filter):`. Indented `  - <item>` lines under it are more items of the same slot.
@@ -10,6 +11,7 @@ The labels are fixed (see REQUIRED and OPTIONAL). Questions go in a block headed
 Fails when:
 - a required slot is missing, or any slot label appears more than once;
 - a slot has no value and no items;
+- Signed-off is present but has no SHA-256 hash in its value;
 - Plan first does not start with `yes` or `none needed`;
 - an `investigate:` or `out of scope:` item sits outside Must-haves, or a `how:` item outside Skills;
 - a slot that holds `unknown:` also offers a default;
@@ -19,15 +21,30 @@ Fails when:
 - there are unknowns but no Questions block, or the block has more than 3 numbered questions,
   or a numbered question has no question mark;
 - an item is only trap adjectives (modern, clean, good, better, correct, valid, nice), with no
-  visible signal named.
-Prints a PASS or FAIL line per check and exits 1 on any FAIL.
+  visible signal named;
+- a Must-haves rule (not `investigate:`, `out of scope:` or `unknown`) has no `[id]` prefix;
+- a Must-have id has no Verify line, or a Verify line names no id or an unknown id;
+- Verify is neither `none` nor two nonempty lists with every id under a heading;
+- a Verify line has no backticked command, or the command is not first in the value;
+- an id is used more than once among Must-haves or among Verify lines;
+- Kind is `ui` and `Design facts` is missing or empty, or the named path does not exist
+  (absolute paths are used as given; SKIP when no brief path is given);
+- given a file path, no `briefs/WORKSTREAMS` file is found (starting at the path if it is a
+  directory or its parent folder, at each directory look for `briefs/WORKSTREAMS`), a non-blank
+  line in `briefs/WORKSTREAMS` (read as UTF-8 with an optional BOM, split on newlines only) has
+  leading or trailing whitespace (blank lines are ignored; lines starting with `#` are comments
+  and are ignored; padded lines fail with a message to remove the spaces), Workstream is not
+  listed in the nearest `briefs/WORKSTREAMS`, or the parent folder name does not match Workstream
+  (omitted when no path is given; path checks that cannot run print SKIP, not PASS).
+Prints a PASS, FAIL, or SKIP line per check and exits 2 on a Verify list failure or 1 on other failures.
 """
+import os
 import re
 import sys
 
-REQUIRED = ["Plan first", "Goal", "Decision", "Context", "Must-haves", "Taste", "Output", "Verify", "If stuck",
-            "Skills", "Parking lot", "Unknowns"]
-OPTIONAL = ["Kind"]
+REQUIRED = ["Workstream", "Plan first", "Goal", "Decision", "Context", "Must-haves", "Taste", "Output", "Verify",
+            "If stuck", "Skills", "Parking lot", "Unknowns"]
+OPTIONAL = ["Kind", "Design facts", "Signed-off"]
 LABELS = REQUIRED + OPTIONAL
 SLOT = re.compile(r"^- (" + "|".join(map(re.escape, LABELS)) + r")(?:\s*\([^)]*\))?:(.*)$", re.I)
 SUB = re.compile(r"^\s+[-*]\s+(.*)$")
@@ -41,6 +58,13 @@ MAX_QUESTIONS = 3
 PLAN_OK = re.compile(r"^(yes\b|none needed\b)", re.I)
 TAGS = {"investigate": ["Must-haves"], "out of scope": ["Must-haves"], "how": ["Skills"]}
 TAG = re.compile(r"^(" + "|".join(map(re.escape, TAGS)) + r"):", re.I)
+RULE_ID = re.compile(r"^\[([A-Za-z][A-Za-z0-9_-]*)\]\s+\S")
+VERIFY_ID = re.compile(r"^([A-Za-z][A-Za-z0-9_-]*):\s*(.*)$")
+VERIFY_LISTS = {label.lower(): label for label in ("Each round:", "Before merge:")}
+VERIFY_LIST_CHECK = "Verify has Each round and Before merge lists"
+BACKTICK_CMD = re.compile(r"^\s*`\s*[^`\s][^`]*`")
+BACKTICK_SPAN = re.compile(r"`\s*[^`\s][^`]*`")
+SIGNOFF_HASH = re.compile(r"\bsha256=([0-9a-f]{64})\b")
 
 
 def canon(label):
@@ -98,16 +122,43 @@ def is_none(items):
     return len(items) == 1 and items[0].strip().rstrip(".").lower() == "none"
 
 
-def check(text):
+def find_workstreams(path):
+    abs_path = os.path.abspath(path)
+    d = abs_path if os.path.isdir(abs_path) else os.path.dirname(abs_path)
+    while True:
+        candidate = os.path.join(d, "briefs", "WORKSTREAMS")
+        if os.path.isfile(candidate):
+            return candidate
+        up = os.path.dirname(d)
+        if up == d:
+            return None
+        d = up
+
+
+def check(text, path=None):
     slots, questions, counts = parse(text)
     results = []
 
     def add(name, fails):
         results.append((name, fails))
 
-    add("every required slot present", [f"missing slot: {s}" for s in REQUIRED if s not in counts])
+    parent = os.path.basename(os.path.dirname(os.path.abspath(path))) if path is not None else None
+    missing_slots = []
+    for s in REQUIRED:
+        if s not in counts:
+            if s == "Workstream" and parent:
+                missing_slots.append(f"missing slot: Workstream; add `- Workstream: {parent}`")
+            else:
+                missing_slots.append(f"missing slot: {s}")
+    add("every required slot present", missing_slots)
     add("no slot repeated", [f"slot {s} appears {n} times" for s, n in counts.items() if n > 1])
     add("no empty slot", [f"slot {s} is empty" for s, items in slots.items() if not items])
+
+    if "Signed-off" in slots:
+        signed_off = slots["Signed-off"]
+        add("Signed-off has a SHA-256 hash",
+            [] if signed_off and SIGNOFF_HASH.search(signed_off[0]) else
+            ["Signed-off needs sha256= followed by 64 lowercase hex characters"])
 
     bad_unknown = [f"{s}: {i!r} is not 'unknown: <question>?'" for s, items in slots.items() for i in items
                    if UNKNOWN_START.match(i) and not UNKNOWN_OK.match(i)]
@@ -150,18 +201,142 @@ def check(text):
 
     add("no bare trap adjective", [f"{s}: {i!r} names no visible signal" for s, items in slots.items()
                                    for i in items if is_bare_trap(i)])
+
+    rules = [i for i in slots.get("Must-haves", []) if not (TAG.match(i) or UNKNOWN_START.match(i))]
+    rule_ids, no_id = [], []
+    for i in rules:
+        m = RULE_ID.match(i)
+        if m:
+            rule_ids.append(m.group(1))
+        else:
+            no_id.append(f"Must-haves: {i!r} has no '[id]' prefix")
+    add("every Must-have has an id", no_id)
+
+    verify = slots.get("Verify", [])
+    verify_items = [] if is_none(verify) else verify
+    rule_id_set = set(rule_ids)
+    verify_ids, no_cmd, bad_verify_id = [], [], []
+    populated_lists = set()
+    list_fails = []
+    heading = None
+
+    def no_cmd_detail(label, value):
+        if BACKTICK_SPAN.search(value):
+            return f"Verify: {label!r} has a backticked command, but not first; the command must come first"
+        return f"Verify: {label!r} has no backticked command; the command must come first"
+
+    for v in verify_items:
+        if v.lower() in VERIFY_LISTS:
+            heading = v.lower()
+            continue
+        m = VERIFY_ID.match(v)
+        if not m:
+            bad_verify_id.append(f"Verify: {v!r} has no '<id>:' prefix")
+            if rules and not BACKTICK_CMD.search(v):
+                no_cmd.append(no_cmd_detail(v, v))
+            continue
+        vid, rest = m.group(1), m.group(2)
+        verify_ids.append(vid)
+        if heading is None:
+            list_fails.append(f"Verify id {vid!r} appears before either heading")
+        else:
+            populated_lists.add(heading)
+        if vid not in rule_id_set:
+            bad_verify_id.append(f"Verify: {vid!r} is not a Must-have id")
+        if rules and not BACKTICK_CMD.search(rest):
+            no_cmd.append(no_cmd_detail(vid, rest))
+
+    if not is_none(verify):
+        list_fails.extend(f"Verify has no id lines under {label!r}"
+                          for key, label in VERIFY_LISTS.items() if key not in populated_lists)
+    add(VERIFY_LIST_CHECK, list_fails)
+
+    verify_id_set = set(verify_ids)
+    add("every Must-have id has a Verify line",
+        [f"Must-haves: id {i!r} has no Verify line" for i in dict.fromkeys(rule_ids) if i not in verify_id_set])
+    add("every Verify line has a backticked command", no_cmd)
+    add("every Verify line names a Must-have id", bad_verify_id)
+
+    dup_ids = []
+    for label, ids in (("Must-haves", rule_ids), ("Verify", verify_ids)):
+        seen = {}
+        for i in ids:
+            seen[i] = seen.get(i, 0) + 1
+        dup_ids += [f"{label}: id {i!r} appears {n} times" for i, n in seen.items() if n > 1]
+    add("no id used twice", dup_ids)
+
+    kind_items = slots.get("Kind", [])
+    if kind_items and kind_items[0].strip().lower() == "ui":
+        df_items = slots.get("Design facts", [])
+        df_path = df_items[0].strip() if df_items else ""
+        df_present_fails = [] if df_path else [
+            "Kind is ui but Design facts is missing or empty; add `- Design facts: <path>`"
+        ]
+        if not df_path or path is None:
+            df_exists_fails = None
+        else:
+            target = df_path if os.path.isabs(df_path) else os.path.join(os.path.dirname(os.path.abspath(path)), df_path)
+            df_exists_fails = [] if os.path.exists(target) else [
+                f"Design facts path {df_path!r} does not exist (checked {target})"
+            ]
+        add("Kind ui has a Design facts path", df_present_fails)
+        add("Design facts path exists", df_exists_fails)
+
+    if path is not None:
+        ws_items = slots.get("Workstream", [])
+        if not ws_items:
+            ws_file_fails, ws_ws_fails, ws_listed_fails, ws_folder_fails = None, None, None, None
+        else:
+            ws = ws_items[0].strip()
+            ws_file = find_workstreams(path)
+            if ws_file is None:
+                ws_file_fails = [
+                    "no briefs/WORKSTREAMS found; ask before you create a briefs/WORKSTREAMS file listing the allowed workstreams, one per line"
+                ]
+                ws_ws_fails, ws_listed_fails, ws_folder_fails = None, None, None
+            else:
+                ws_file_fails, ws_ws_fails, ws_listed_fails, ws_folder_fails = [], [], [], []
+                allowed = set()
+                with open(ws_file, encoding="utf-8-sig", newline="") as f:
+                    for line in [l[:-1] if l.endswith("\r") else l for l in f.read().split("\n")]:
+                        if not line.strip() or line.startswith("#"):
+                            continue
+                        if line != line.strip():
+                            ws_ws_fails.append(
+                                f"{ws_file}: line {line!r} has leading or trailing whitespace; remove the spaces"
+                            )
+                        else:
+                            allowed.add(line)
+                if ws not in allowed:
+                    ws_listed_fails.append(f"Workstream {ws!r} is not listed in {ws_file}")
+                if parent != ws:
+                    ws_folder_fails.append(f"parent folder {parent!r} does not match Workstream {ws!r}")
+        add("a briefs/WORKSTREAMS file exists", ws_file_fails)
+        add("WORKSTREAMS lines have no leading or trailing whitespace", ws_ws_fails)
+        add("Workstream is in the nearest WORKSTREAMS", ws_listed_fails)
+        add("Workstream matches the parent folder", ws_folder_fails)
     return results
 
 
 def main(path):
-    failed = False
-    for name, fails in check(open(path).read()):
+    exit_code = 0
+    with open(path) as f:
+        text = f.read()
+    for name, fails in check(text, path):
+        if fails is None:
+            print(f"SKIP {name}")
+            continue
         print(f"{'FAIL' if fails else 'PASS'} {name}")
-        for f in fails:
-            print(f"  {f}")
-        failed = failed or bool(fails)
-    print(f"{'FAIL' if failed else 'PASS'} brief: {path}")
-    return 1 if failed else 0
+        for fail in fails:
+            print(f"  {fail}")
+        if fails and name == VERIFY_LIST_CHECK:
+            print(f'STOP: {"; ".join(fails)}. Split Verify into "Each round:" and "Before merge:" lists, '
+                  'each with at least one id line.')
+            exit_code = 2
+        elif fails:
+            exit_code = max(exit_code, 1)
+    print(f"{'FAIL' if exit_code else 'PASS'} brief: {path}")
+    return exit_code
 
 
 if __name__ == "__main__":
