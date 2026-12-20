@@ -44,6 +44,7 @@ Input is one PR, or a set of PRs that link to each other. Output is `drafts.md` 
    - Markdown only (runbooks, ADRs, design docs): `references/docs.md`.
    - `.ts`, `.tsx`, `.js` or `.jsx`, or a `<script>` added to a server-rendered template: `references/frontend.md`.
    - Any file `check/classify.py` labelled `generated` (step 0): `references/bundle.md`, in place of `frontend.md` for those files.
+   - A model registry, a prompt file, a gate on model output, or a profile that names `eval_gate`: `playbooks/eval-gap.md`. Findings from that lens join the candidates in step 6.
    - Backend source with no reference here (Python, Go, PHP, Ruby, Java): read the repo's own `CLAUDE.md`, `CONTRIBUTING` and test setup. They give its conventions and its safe test command. Then apply the steps below.
 
 3. **Attack the frame.**
