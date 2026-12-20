@@ -15,6 +15,8 @@ Voice is only how the text arrives. The skill works on the transcript, typos and
 
 The user can type `/automate-me:outcome`. They can also type `/automate-me:outcome` with a draft prompt they already wrote. A message may be a long ramble with no clear ask. Then offer it in one line: "Want me to turn this into a brief first?" Without a yes, answer the message as usual. With a yes, the skill shows the read-back and stops there. Nothing else runs until the user says yes to the brief.
 
+If the goal is vague, offer to help define what finished looks like. When the person wants that help, use [one question at a time](references/shape-idea.md). Treat this as brainstorming even if they pasted a draft. Respect the offer above for a ramble. Return to the read-back and wait for their yes.
+
 ## A draft prompt you already wrote
 
 If the user hands over a draft prompt instead of a ramble, skip the sort in step 1. If the task is small, quick and easy to redo (a typo fix, a one-line change, a quick lookup), say "Fine as is" and run it. Otherwise score the draft with references/slots.md, fix the mechanical gaps, ask only what the user must answer, then show the fixed prompt and run it. Never fill a gap only the user can fill with a guess. This is the one case that runs without a read-back, because the user wrote the prompt and asked for it to run. A ramble still waits for a yes.
