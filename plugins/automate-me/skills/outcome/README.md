@@ -1,10 +1,10 @@
 # outcome
 
-Part of `automate-me`. Shared writing rules live in `../shared/writing-rules.md`. The brief's slots and traps come from `../brief-check/SKILL.md`.
+Part of `automate-me`. Shared writing rules live in `../shared/writing-rules.md`. The brief's slots and traps come from `references/slots.md`.
 
 Turns a rough idea, often a spoken ramble, into a brief an agent can run. It sorts what was said, fills the slots, marks every gap as an unknown with its question, and reads the brief back with at most 3 questions. Nothing runs until the user says yes.
 
-Status: new. Four synthetic scored cases. The `run-*` briefs were written by hand to show the scorer working. One blind run has been scored. A fresh agent read only `SKILL.md` and brief-check's, never a key. Its scores and the key changes it led to are in each case's `runs/score.md`. Its briefs live outside the repo.
+Status: new. Four synthetic scored cases. The `run-*` briefs were written by hand to show the scorer working. One blind run has been scored. A fresh agent read only `SKILL.md` and `references/slots.md`, never a key. Its scores and the key changes it led to are in each case's `runs/score.md`. Its briefs live outside the repo.
 
 ## What the checks cover, and what they don't
 
@@ -45,12 +45,12 @@ Neither script checks the flow in `SKILL.md`. These parts are instructions only,
 - the "Check even if unsaid" limits for each kind (a key checks them only where the case names them);
 - that the read-back comes before anything runs, and that nothing runs without a yes;
 - that the 3 questions are the right ones, ranked decision, then limits and scope, then intent;
-- the brief-check scoring and run at hand-off;
+- the slot scoring in `references/slots.md` and run at hand-off;
 - the iterate step (only changed lines shown) and the learn step (offered once).
 
 ## Blind runs
 
-The `run-1` and `run-2` briefs are hand-written: they prove the scorers work, not the skill. The real eval is a blind run. A fresh agent gets only `SKILL.md`, `../brief-check/SKILL.md` and each case's `input.md`. It never sees a key or another run, and it writes the read-back brief for each case. Those briefs are scored with `check/score_case.py`.
+The `run-1` and `run-2` briefs are hand-written: they prove the scorers work, not the skill. The real eval is a blind run. A fresh agent gets only `SKILL.md`, `references/slots.md` and each case's `input.md`. It never sees a key or another run, and it writes the read-back brief for each case. Those briefs are scored with `check/score_case.py`.
 
 | Run | Skill version | apartment-search | erd-ramble | prd-review-ramble | learn-ramble | Total | Invented facts |
 |---|---|---|---|---|---|---|---|
@@ -145,6 +145,7 @@ outcome/
     test_secret_scan.py             python3 check/test_secret_scan.py
   references/
     default-role-map.toml           shipped role map
+    slots.md                        the six slots, traps and fix-or-ask rule
   cases/
     apartment-search/               search/decide: a rent split, a stretch budget, photos over descriptions
       input.md                      the ramble, the only thing the skill is given

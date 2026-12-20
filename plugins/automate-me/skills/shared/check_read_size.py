@@ -19,7 +19,7 @@ BINARY_PROBE_BYTES = 8192
 OPTIONS = (
     "Pick one:\n"
     "(a) Read only the part you need: Read with offset and limit, or a targeted search such as grep.\n"
-    "(b) If the task needs the whole file, hand it to a helper agent that reads it and returns a short summary."
+    "(b) If a helper agent is authorized, have it read in small sections and return a short summary."
 )
 
 
@@ -30,8 +30,8 @@ class UsageParser(argparse.ArgumentParser):
 
 
 def _format_bytes(num_bytes):
-    if num_bytes >= 1000:
-        return f"{round(num_bytes / 1000)} KB"
+    if num_bytes >= 1000 and num_bytes % 1000 == 0:
+        return f"{num_bytes // 1000} KB"
     return f"{num_bytes} B"
 
 
@@ -59,7 +59,7 @@ def _file_message(name, lines, num_bytes, max_lines, max_bytes):
 
 def _output_message(lines, num_bytes, max_lines, max_bytes):
     return (
-        f"Blocked: this command printed {lines} lines ({_format_bytes(num_bytes)}). "
+        f"Notice: this command printed {lines} lines ({_format_bytes(num_bytes)}). "
         f"The limit is {max_lines} lines or {_format_bytes(max_bytes)}.\n"
         f"To read a file, use the Read tool, not a shell dump.\n"
         f"{OPTIONS}"
@@ -74,19 +74,26 @@ def check_file(path, offset=None, limit=None, max_lines=None, max_bytes=None):
     lines = 0
     num_bytes = 0
     try:
-        if not os.path.isfile(path):
+        if limit == 0 or not os.path.isfile(path):
             return None
         with open(path, "rb") as f:
             if b"\x00" in f.read(BINARY_PROBE_BYTES):
                 return None
             f.seek(0)
-            for line_no, raw_line in enumerate(f, 1):
-                if line_no < start:
-                    continue
-                if limit is not None and lines >= limit:
+            # Count one physical line even if it takes many buffers. Stop at the
+            # end of the slice before asking for any bytes from the next line.
+            line_no = 1
+            first_chunk = True
+            while limit is None or line_no < start + limit:
+                chunk = f.readline(65536)
+                if not chunk:
                     break
-                lines += 1
-                num_bytes += len(raw_line)
+                if line_no >= start:
+                    lines += int(first_chunk)
+                    num_bytes += len(chunk)
+                first_chunk = chunk.endswith(b"\n")
+                if first_chunk:
+                    line_no += 1
     except OSError:
         return None
     if lines > line_cap or num_bytes > byte_cap:
@@ -95,16 +102,16 @@ def check_file(path, offset=None, limit=None, max_lines=None, max_bytes=None):
     return None
 
 
-def check_output(text, max_lines=None, max_bytes=None):
+def check_output(text, max_lines=None, max_bytes=None, *, stderr=""):
     """Return None to allow text, or a block message string."""
     line_cap = _resolve_limit(max_lines, "READ_SIZE_MAX_LINES", DEFAULT_MAX_LINES)
     byte_cap = _resolve_limit(max_bytes, "READ_SIZE_MAX_BYTES", DEFAULT_MAX_BYTES)
     if text is None:
         text = ""
-    elif isinstance(text, bytes):
-        text = text.decode("utf-8", errors="replace")
-    lines = len(text.splitlines())
-    num_bytes = len(text.encode("utf-8"))
+    raw = text if isinstance(text, bytes) else text.encode("utf-8")
+    err = stderr if isinstance(stderr, bytes) else stderr.encode("utf-8")
+    lines = len(raw.splitlines()) + len(err.splitlines())
+    num_bytes = len(raw) + len(err)
     if lines > line_cap or num_bytes > byte_cap:
         return _output_message(lines, num_bytes, line_cap, byte_cap)
     return None
@@ -159,7 +166,7 @@ def main(argv=None):
         )
     else:
         msg = check_output(
-            sys.stdin.read(),
+            sys.stdin.buffer.read(),
             max_lines=args.max_lines,
             max_bytes=args.max_bytes,
         )

@@ -57,10 +57,37 @@ def text_of(result):
     return result.stdout + result.stderr
 
 
+# done: m1
+from check_read_size import check_output
+expect("non-UTF8 output uses actual bytes", check_output(b"\xff", max_bytes=1) is None)
+expect("UTF8 output over the limit", check_output("가", max_bytes=2) is not None)
+utf = os.path.join(TMP, "slice.txt")
+with open(utf, "wb") as f:
+    f.write(b"x"*150000 + b"\n" + ("가"*13333+"\n").encode() + b"y"*40001)
+for offset, status in ((1, 2), (2, 0), (3, 2), (4, 0)):
+    expect(f"byte boundary at offset {offset}", hook(read_call(utf, offset=offset, limit=1)).returncode == status)
+expect("line cap is inclusive", hook(bash_call("demo", "a\n"*400)).stdout.strip()=="")
+expect("over the line cap", "401" in hook(bash_call("demo", "a\n"*401)).stdout)
+expect("joined streams stay exact", "401" in hook(bash_call("demo", "a\n"*399+"b", "warning")).stdout)
+expect("stdin counts original line endings", run([CHECK,"output","--max-bytes","2"],"a\r\n").returncode==2)
+expect("zero limit reads nothing", hook(read_call(utf, limit=0)).returncode==0)
+
 BIG = write("big.log", 1000)
 SMALL = write("small.log", 20)
 WIDE = write("wide.log", 10, width=10000)
 
+
+expect("tilde-expanded input", hook(read_call("~/big.log"), dict(CLEAN_ENV, HOME=TMP)).returncode==2)
+expect("integral JSON number", hook(read_call(BIG, offset=1.0)).returncode==2)
+expect("uneven KB shows exact bytes", "40001 B" in hook(read_call(utf, offset=3, limit=1)).stderr)
+event = bash_call("demo", "")
+event["tool_response"] = {"output": "x"*40001}
+expect("alternate Bash output", "Notice:" in hook(event).stdout)
+expect("unrecognized event stays with host", hook({}).returncode==0)
+
+expect("no fabricated byte between streams", hook(bash_call("demo", "a"*20000, "b"*20000)).stdout == "")
+expect("count both streams over the limit", "40001 B" in hook(bash_call("demo", "a"*20000, "b"*20001)).stdout)
+expect("trim numeric range", hook(read_call(BIG, limit="500 ")).returncode == 2)
 
 def m1():
     # done: m1

@@ -23,7 +23,8 @@ The hook measures the lines and bytes the read returns. It does not parse shell 
 
 - A Read call over the limit is blocked before the file enters context.
 - A small file passes, and a big file read with `offset` and a small `limit` passes.
-- Missing files, folders, and files with a NUL byte in the first 8192 bytes (treated as binary) pass, so the reader handles them.
+- Missing files, folders, and files with a NUL byte in the first 8192 bytes (treated as binary) pass, so the reader handles them. This includes most UTF-16 files.
+- Malformed hook events and negative ranges go to the host tool. A zero limit requests zero lines.
 - Shell output over the limit gets a message pointing to the Read tool and naming both options.
 - For shell output, the text has already arrived once, so the message steers the next call.
 
@@ -32,7 +33,11 @@ The hook measures the lines and bytes the read returns. It does not parse shell 
 Every block message gives the same two options.
 
 - Read only the part you need: call Read with `offset` and `limit`, or run a targeted search such as `grep`.
-- If the task needs the whole file, hand it to a helper agent that reads it and returns a short summary.
+- When a helper agent is authorized, ask it to read small sections and return a short summary. It follows the same limits.
+
+## Complete reviews
+
+Read the entire diff or report in consecutive slices. Keep the revision fixed, track the last line and continue until the end. A search hit alone cannot establish full coverage. For an indivisible long line, ask the user before raising the limit for that command. Record any unread section as a gap.
 
 ## How to change the limit
 

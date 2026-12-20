@@ -25,26 +25,24 @@ def _parse_optional_int(value):
         return None, True
     if isinstance(value, bool):
         return None, False
+    if isinstance(value, float) and value.is_integer():
+        return int(value), True
     if isinstance(value, int):
         return value, True
-    if isinstance(value, str) and _INT_RE.fullmatch(value):
+    if isinstance(value, str) and _INT_RE.fullmatch(value.strip()):
         return int(value), True
     return None, False
 
 
-def _extract_response_text(response):
+def _streams(response):
     if isinstance(response, str):
-        return response
-    if isinstance(response, dict):
-        parts = []
-        for key in ("stdout", "stderr"):
-            val = response.get(key)
-            if isinstance(val, str) and val:
-                parts.append(val)
-        if len(parts) == 2 and not parts[0].endswith("\n"):
-            return parts[0] + "\n" + parts[1]
-        return "".join(parts)
-    return None
+        return response, ""
+    if not isinstance(response, dict):
+        return "", ""
+    out, err = response.get("stdout"), response.get("stderr")
+    if not out and not err:
+        out = response.get("output")
+    return (out if isinstance(out, str) else "", err if isinstance(err, str) else "")
 
 
 def main():
@@ -74,17 +72,15 @@ def main():
                 return 0
             if limit is None:
                 limit = DEFAULT_READ_LIMIT
-            msg = check_file(file_path, offset=offset, limit=limit)
+            msg = check_file(os.path.expanduser(file_path), offset=offset, limit=limit)
             if msg is not None:
                 print(msg, file=sys.stderr)
                 return 2
             return 0
 
         if event == "PostToolUse" and tool == "Bash":
-            text = _extract_response_text(payload.get("tool_response"))
-            if text is None:
-                return 0
-            msg = check_output(text)
+            out, err = _streams(payload.get("tool_response"))
+            msg = check_output(out, stderr=err)
             if msg is not None:
                 print(json.dumps({"decision": "block", "reason": msg}))
             return 0
