@@ -166,6 +166,23 @@ for why in ("The user will add lots of photos", "The user will choose dark mode 
 for why in ("To be decided by the user", "will be filled in", "the user will decide", "Fill it in"):
     expect(f"why {why} fails", with_decisions(decision(why=why)), {DECISIONS})
 
+expect("two picks cannot hide the first", with_decisions(decision().replace("Pick:", "Pick: flat files. Pick:")), {DECISIONS})
+expect("two whys cannot hide an empty one", with_decisions(decision().replace("Why:", "Why: Why:")), {DECISIONS})
+expect("repeated choice name", with_decisions(decision(), decision().replace("Storage:", "storage:")), {DECISIONS})
+expect("option labels cannot be empty", with_decisions(decision(options="sqlite (small); (fast)")), {DECISIONS})
+expect("wrong order fails", with_decisions("  - Storage: Pick: sqlite. Options: sqlite; text. Why: I run offline."), {DECISIONS})
+
+expect("deferred reason", with_decisions(decision(why="tbd after user review")), {DECISIONS})
+expect("deferred exception", with_decisions(label="- Your decisions: none needed: tbd by team"), {DECISIONS})
+expect("inline HTML element", with_decisions(decision(why="Keeps <button> accessible")), set())
+expect("specific variant", with_decisions(decision(options="Postgres (RDS); Postgres (self-hosted)", pick="Postgres (RDS)")), set())
+expect("ambiguous variant", with_decisions(decision(options="Postgres (RDS); Postgres (self-hosted)", pick="Postgres")), {DECISIONS})
+expect("invented variant", with_decisions(decision(pick="sqlite (cluster)")), {DECISIONS})
+expect("duplicate full label", with_decisions(decision(options="SQLite (local); sqlite (Local)", pick="sqlite (local)")), {DECISIONS})
+
+expect("options inside explanation", with_decisions(decision(why="compared options: SQLite avoids ops")), set())
+expect("reason still deferred", with_decisions(decision(why="will decide this later")), {DECISIONS})
+
 # m5: the docs say it.
 def read(*parts):
     with open(os.path.join(*parts), encoding="utf-8") as handle:

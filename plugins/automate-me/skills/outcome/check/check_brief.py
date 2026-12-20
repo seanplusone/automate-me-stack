@@ -80,11 +80,11 @@ DECISION_MARKERS = (("options", re.compile(r"\bOptions:", re.I)),
                     ("pick", re.compile(r"\bPick:", re.I)),
                     ("why", re.compile(r"\bWhy:", re.I)))
 WHY_WRAP = re.compile(r"^(?:<.*>|\[[^\[\]]*\]|\{[^{}]*\})$")
-WHY_ANGLE = re.compile(r"<[^\s<>][^<>]*>")
-WHY_MARKER = re.compile(r"^(?:tbd|todo|tba|unknown|n/a|na|none|idk)\s*(?:$|[^\w\s])", re.I)
+WHY_ANGLE = re.compile(r"<(?:[^<>\s]+\s+[^<>]*|why|reason|placeholder|tbd|todo)>", re.I)
+WHY_MARKER = re.compile(r"^(?:(?:tbd|tba|idk)\b|(?:todo|unknown)\s+(?:after|by|until|pending)\b|(?:todo|unknown|n/a|na|none)\s*(?:$|[^\w\s]))", re.I)
 WHY_FILL_IN = re.compile(r"^\W*(?:(?:the )?user (?:to|will) (?:fill(?: it)? in|say|write|decide|pick|choose|add)"
                          r"|(?:to|will) be (?:filled(?: in)?|decided|written|added)(?: by the user)?"
-                         r"|ask the user|fill (?:it )?in)\W*$", re.I)
+                         r"|(?:i )?will decide(?: this)? later|ask the user|fill (?:it )?in)\W*$", re.I)
 
 
 def canon(label):
@@ -183,40 +183,61 @@ def check_decisions(items):
     if len(items) == 1 and NONE_NEEDED_OK.match(items[0]) and not is_placeholder_why(NONE_NEEDED_OK.match(items[0]).group(1)):
         return []
     fails = []
+    seen = set()
     for item in items:
         if NONE_NEEDED_START.match(item):
             fails.append(f"Your decisions: {item!r} needs a real reason after 'none needed:' and must be the only item")
             continue
         found = {}
         masked = mask_parens(item)
+        repeated = []
+        # A sentence in the final reason can discuss options in ordinary prose.
+        why_start = re.search(r"\bWhy:", masked, re.I)
         for key, pat in DECISION_MARKERS:
-            m = pat.search(masked)
-            if m:
-                found[key] = (m.start(), m.end())
+            field = masked[:why_start.start()] if key == "options" and why_start else masked
+            markers = list(pat.finditer(field))
+            if markers:
+                found[key] = markers[0].span()
+                if len(markers) > 1:
+                    repeated.append(key)
+        if repeated:
+            fails.append("Your decisions: repeated field " + ", ".join(repeated))
+            continue
         if not found:
             fails.append(f"Your decisions: {item!r} is not a decision line ('<name>: Options: ...; ... Pick: ... Why: ...')")
             continue
         positions = sorted((start, end, key) for key, (start, end) in found.items())
+        if len(positions) == 3 and [key for _, _, key in positions] != ["options", "pick", "why"]:
+            fails.append("Your decisions: write Options, Pick and Why in that order")
+            continue
         prefix = item[:positions[0][0]]
         if ":" not in prefix or not item.split(":", 1)[0].strip():
             fails.append(f"Your decisions: {item!r} has no decision name before Options")
             continue
         name = item.split(":", 1)[0].strip()
+        choice = " ".join(name.casefold().split())
+        if choice in seen:
+            fails.append(f"Your decisions: repeated choice {name!r}")
+            continue
+        seen.add(choice)
         sections = {}
         for idx, (_, end, key) in enumerate(positions):
             next_start = positions[idx + 1][0] if idx + 1 < len(positions) else len(item)
             sections[key] = item[end:next_start].strip()
-        opt_norms = None
+        choices = {}
         if "options" not in sections:
             fails.append(f'Your decisions: "{name}" has no Options')
         else:
             opts = split_options(sections["options"])
-            if len(opts) not in (2, 3) or any(not o for o in opts):
+            if len(opts) not in (2, 3) or any(not norm_option(o) for o in opts):
                 fails.append(f'Your decisions: "{name}" needs 2 or 3 nonempty Options separated by ";"')
-            elif len({norm_option(o) for o in opts}) != len(opts):
-                fails.append(f'Your decisions: "{name}" lists the same option twice')
             else:
-                opt_norms = {norm_option(o) for o in opts}
+                for option in opts:
+                    key = " ".join(option.casefold().split())
+                    if key in choices:
+                        fails.append(f'Your decisions: "{name}" lists the same option twice')
+                        break
+                    choices[key] = norm_option(option)
         if "pick" not in sections:
             fails.append(f'Your decisions: "{name}" has no Pick')
         else:
@@ -224,7 +245,8 @@ def check_decisions(items):
             pick_norm = norm_option(pick)
             if not pick_norm:
                 fails.append(f'Your decisions: "{name}" has an empty Pick')
-            elif opt_norms is not None and pick_norm not in opt_norms:
+            elif choices and " ".join(pick.casefold().split()) not in choices and (
+                    "(" in pick or list(choices.values()).count(pick_norm) != 1):
                 fails.append(f'Your decisions: "{name}" Pick {pick!r} does not match any listed option')
         if "why" not in sections:
             fails.append(f'Your decisions: "{name}" has no Why; the user writes it, the bot never does')
@@ -379,7 +401,7 @@ def check(text, path=None):
     kind_items = slots.get("Kind", [])
     kind_val = kind_items[0].strip().lower() if kind_items else ""
     decisions_required = kind_val in DECISION_KINDS and bool(plan and PLAN_YES.match(plan[0].strip()))
-    if decisions_required or "Your decisions" in slots:
+    if counts.get("Your decisions", 0) <= 1 and (decisions_required or "Your decisions" in slots):
         add("Your decisions are complete", check_decisions(slots.get("Your decisions", [])))
 
     if kind_val == "ui":

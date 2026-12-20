@@ -100,6 +100,34 @@ This repo is a Claude Code plugin marketplace named `automate-me-stack` that hol
 
 Update later with `/plugin marketplace update automate-me-stack`, then `/plugin update automate-me@automate-me-stack`.
 
+### Install in Codex CLI
+
+Codex CLI reads the same marketplace file, so no extra files are needed.
+
+```
+codex plugin marketplace add seanplusone/automate-me-stack
+codex plugin add automate-me@automate-me-stack
+```
+
+Skills load as `automate-me:<name>` in a new Codex session.
+
+Update:
+
+```
+codex plugin marketplace upgrade automate-me-stack
+codex plugin remove automate-me@automate-me-stack
+codex plugin add automate-me@automate-me-stack
+```
+
+Remove:
+
+```
+codex plugin remove automate-me@automate-me-stack
+codex plugin marketplace remove automate-me-stack
+```
+
+Run `python3 plugins/automate-me/skills/shared/test_codex_install.py` to check the files Codex reads.
+
 Every skill is named verb first and loads as `/automate-me:<name>`.
 
 | When you want to | Type |
