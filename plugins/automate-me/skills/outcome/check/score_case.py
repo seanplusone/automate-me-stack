@@ -10,7 +10,7 @@ A term of several words matches as a phrase.
 
   Fact: <term> | <term> ...       each term appears in the brief exactly as written. A term that
                                   starts or ends with a letter or digit must not run into another
-                                  one, so `10` does not match `100` and `2600` does not match `2,600`.
+                                  one, so `10` does not match `100` and `2000` does not match `2,000`.
   Slot: <Label> | <term> ...      the slot's text holds every term.
   Any: <id> | <term> ...          the brief holds every term, in any slot. For a point whose slot
                                   is a judgment call, such as which slot names a tool.
@@ -33,13 +33,8 @@ KEY_LINE = re.compile(r"^(Fact|Slot|Any|Unknown|Forbidden|Parking):\s*(.+)$")
 
 
 def read_key(path):
-    with open(path) as handle:
-        return _read_key(handle)
-
-
-def _read_key(handle):
     items, fenced = [], False
-    for line in handle:
+    for line in open(path):
         if line.strip().startswith("```"):
             fenced = not fenced
             continue
@@ -84,9 +79,8 @@ def without_questions(text):
 
 
 def score(key_path, brief_path):
-    with open(brief_path) as handle:
-        text = handle.read()
-    slots, questions, _, _ = parse(text)
+    text = open(brief_path).read()
+    slots, questions, _ = parse(text)
     unknown_items = [i for items in slots.values() for i in items if UNKNOWN_START.match(i)] + questions
     items = read_key(key_path)
     if not items:
@@ -99,8 +93,10 @@ def score(key_path, brief_path):
             name, result = "facts " + ", ".join(parts), "MISSED not verbatim: " + ", ".join(lost) if lost else "found"
         elif kind == "Slot":
             label = parts[0]
-            named = canon(label)
-            body = " ".join(slots.get(named, [])) if named else ""
+            try:
+                body = " ".join(slots.get(canon(label), []))
+            except StopIteration:
+                body = ""
             lost = missing(parts[1:], body)
             name, result = f"slot {label}", ("MISSED slot does not name: " + ", ".join(lost)) if lost else "found"
         elif kind == "Any":

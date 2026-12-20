@@ -78,7 +78,7 @@ When every test is in, add a section that answers the decision in one sentence. 
 Below it, draft the reply in the colleague's thread, ready to paste. Every line of the reply points at a test result on the page. A line with no result behind it comes out of the reply.
 
 - A line that rejects their proposal needs the same test run against our own design. A simulation is called a simulation, never "tested".
-- When the colleague is an engineer, read the write-for-engineer SKILL.md and draft to it, including its writing check.
+- When the colleague is an engineer, read the write-for SKILL.md (engineer) and draft to it, including its writing check.
 - After any edit, re-read the reply line by line against the results, and check that no two lines contradict each other. Then search every doc built from the same results (a design doc, a ticket) and fix the same finding there.
 
 ## Why
