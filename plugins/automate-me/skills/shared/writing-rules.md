@@ -61,6 +61,15 @@ If a sentence cannot become a fact, a number or an instruction, cut it.
 - Bad: "If an admin saves a record while the pull is running and the other system has a newer edit, the app may keep the older version, which then gets sent back."
 - Good: "An admin saves while the pull is running. The other system has a newer edit. The app may keep the older version and send it back."
 
+**W27. Conditions go in a list.** [script]
+A sentence fails when it joins 3 or more conditions with commas and "and" or "or". Count must, must not, never and always. Three or more of those words in that sentence fail it. Use a bullet or numbered list.
+- Bad: "The test file must be new, the parent must come before head, and the test must fail on the parent, and it must pass on head."
+- Good:
+  - The test file is new.
+  - The parent comes before head.
+  - The test fails on the parent.
+  - The test passes on head.
+
 **W10. Name who does it.** [judgment] (unslop 29)
 - Bad: "Changes are sent to the other system."
 - Good: "The app sends changes to the other system."
@@ -108,6 +117,11 @@ On a page that lists findings, comments or claims for review, each item opens wi
 **W12. Feedback, not answers.** [script, in review-prd's open-questions check]
 A question for a PM carries no proposed answer and no engineering argument. The engineer says what is unclear. The PM decides.
 
+**W26. PR body shape.** [script, in `shared/pr_prose.py`]
+Unfenced PR body prose is at most 150 words. Fenced code blocks do not count. A `Tests first:` line is allowed only as a single line. A multi-line `Tests first:` narration fails. A `Reviewers:` section fails.
+- Bad: a body that walks through each commit under Tests first, or that ends with a Reviewers heading.
+- Good: the problem, what changed, and the proof, with any Tests first note on one line.
+
 ## Questions for a PM
 
 These apply to every numbered question in a PM question list. `review-prd/check/check.py pm-list` checks the `[script]` ones.
@@ -130,6 +144,11 @@ Do not assume the answer.
 
 **W16. Purpose first.** [script]
 If the purpose question from `shared/rules/prd-basics.json` is asked, it comes first among the questions, word for word. It is not asked when the PRD states the customer problem.
+
+
+## When writing a skill
+
+Follow `shared/playbooks/write-a-skill.md`. Run `python3 "$SKILL_DIR"/../shared/check_writing.py` on the new or edited `SKILL.md`, and stop if it fails.
 
 ## How a rule gets added
 

@@ -10,7 +10,7 @@ A term of several words matches as a phrase.
 
   Fact: <term> | <term> ...       each term appears in the brief exactly as written. A term that
                                   starts or ends with a letter or digit must not run into another
-                                  one, so `10` does not match `100` and `2600` does not match `2,600`.
+                                  one, so `10` does not match `100` and `2000` does not match `2,000`.
   Slot: <Label> | <term> ...      the slot's text holds every term.
   Any: <id> | <term> ...          the brief holds every term, in any slot. For a point whose slot
                                   is a judgment call, such as which slot names a tool.

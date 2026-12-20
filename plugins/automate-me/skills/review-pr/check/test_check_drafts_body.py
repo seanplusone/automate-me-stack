@@ -1,7 +1,7 @@
 """Run: python3 check/test_check_drafts_body.py
 
 The Body line here is the review summary in drafts.md, checked by check_drafts.py.
-check_pr_body.py checks the author's PR description (body.md), a different artifact.
+The shared prose check handles the author's PR description separately.
 """
 import contextlib
 import io
@@ -19,7 +19,7 @@ RATES = "The old config scored 20/40 and the new config scored 20/40, measured o
 THIRD = "The description still says the old timeout."
 
 
-def drafts(body, verdict="approve"):
+def drafts(body, verdict="approve", inline=True):
     lines = [
         "# PR review: t",
         "",
@@ -31,11 +31,16 @@ def drafts(body, verdict="approve"):
         f"### question | a.py:3 | {URL}3",
         "The guard skips a prior refund. Can it count earlier refunds first?",
         "",
+        "Gate: follow-up | Clarify refund handling",
         f"Body: {body}",
         "",
         "## Totals",
         "Refuter: checked 1, reworded 0, dropped 0.",
+        "Round: 1",
     ]
+    if not inline:
+        start = lines.index(f"### question | a.py:3 | {URL}3")
+        lines = lines[:start] + lines[lines.index(f"Body: {body}"):]
     path = os.path.join(tempfile.mkdtemp(), "drafts.md")
     open(path, "w").write("\n".join(lines) + "\n")
     return path
@@ -53,6 +58,13 @@ def expect(name, body, ok, needle="", verdict="approve"):
     if not ok and not any(needle in f for f in got):
         FAILS.append(f"{name}: wanted a failure naming '{needle}', got {got}")
 
+
+expect("abbreviation inside summary", "Approving, e.g. retry works. See inline.", True)
+with contextlib.redirect_stdout(io.StringIO()):
+    if check_drafts(drafts("", inline=False)):
+        FAILS.append("an empty approval with no comments should pass")
+    if not check_drafts(drafts(APPROVAL, inline=False)):
+        FAILS.append("an approval without comments requires an empty Body")
 
 expect("approval sentence only passes", APPROVAL, True)
 expect("approval plus one pass-rate sentence passes", f"{APPROVAL} {RATES}", True)

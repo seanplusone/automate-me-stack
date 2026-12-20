@@ -1,0 +1,55 @@
+# Public default role map. A user or project map can override it per role.
+# Non-review roles default to Neon, and reviews use a different vendor than the builder.
+# https://claude.dev/blog/which-claude-model-should-you-build-with/
+# https://antigravity.google/docs/models/
+# https://code.claude.com/docs/en/sub-agents
+# https://openchamber.dev/blog/model-routing-coding-agents/
+
+[models.haiku]
+vendor = "anthropic"
+family = "claude"
+light = true
+
+[models.sonnet]
+vendor = "anthropic"
+family = "claude"
+
+[models.opus]
+vendor = "anthropic"
+family = "claude"
+
+[models.neon]
+vendor = "google"
+family = "gemini"
+
+[models.hydrogen]
+vendor = "google"
+family = "gemini"
+light = true
+
+[models.sol]
+vendor = "openai"
+family = "gpt"
+tool = "codex"
+
+[roles.build]
+default = "neon"
+effort = "high"
+escalate = "After a failure, raise effort to xhigh once, then hand off to build-hard."
+
+[roles.build-hard]
+default = "neon"
+effort = "high"
+escalate = "Start at high. Use xhigh for a hard unit, or after a repeat failure at high."
+
+[roles.review]
+default = "opus"
+effort = "medium"
+options = ["sol", "sonnet"]
+escalate = "The first option runs the second review, on sol at high. Opus or sonnet can run the first review. Raise effort to high when the change is risky or the gate is borderline."
+
+[roles.helper]
+default = "neon"
+effort = "medium"
+edits = false
+escalate = "Raise effort to high only if summaries are thin."

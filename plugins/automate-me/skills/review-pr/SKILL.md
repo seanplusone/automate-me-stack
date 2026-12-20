@@ -9,10 +9,22 @@ The orchestrator. It runs the playbook and reports back. The output is a short p
 
 A good review is a few findings that are all true, that the author does not already know, each on the line it concerns. Every extra or wrong comment spends the author's trust on the real ones.
 
+## Review loop
+
+Answer one question. "Does this meet the brief's Done, and does it break a stop rule?" Never ask "what's left?" With no brief, use the acceptance criteria from playbook step 1 as Done. A stop rule is one the brief or the repo names.
+
+Each finding gets a Gate. Use `blocks` when it breaks Done or a stop rule. Tag it `blocking` and fix it in the same PR with no new brief. Use `follow-up` for everything else. Put each follow-up on the follow-up list using its Gate line. Follow-ups do not block the merge.
+
+When the PR has an outcome brief, run `python3 "$SKILL_DIR"/../outcome/check/check_test_map.py <brief> <base> --proof <proof dir>`. Use `Gate: blocks` for each flag about an unknown Done id, a Done line with no proving test, or an affected test or full suite that did not run. Report a `WARNING:` for an unmapped test with no `done:` marker as a visible finding with `Gate: follow-up`.
+
+In round 2, re-check only the fixes for `blocks` findings. Write `Round: 2` in the drafts file. There is no round 3. If anything still blocks after round 2, stop and ask the human.
+
+Use the `correct` skill to turn a finding that keeps coming back across PRs into a check.
+
 ## Run
 
 1. Open `playbooks/review-a-pr.md`. Copy its steps into the todolist word for word. With no todolist tool, keep the list in your notes and mark each step as you go.
-2. Follow the steps. Each one names the reference, sub-skill or script it uses. When the diff touches a model registry, a prompt, or a gate on model output, the playbook loads `playbooks/eval-gap.md`. It also runs `check/check_pr_body.py` on the saved PR body.
+2. Follow the steps. Each one names the reference, sub-skill or script it uses. When the diff touches a model registry, a prompt, or a gate on model output, the playbook loads `playbooks/eval-gap.md`.
 3. Report back in the format below. Nothing else.
 
 ## The drafts file
@@ -30,6 +42,7 @@ Changes: <the line check/classify.py printed, after the colon>
 
 ### <tag> | <path>:<line> | <link to the line>[ | reply <comment id>]
 <The comment, word for word as it would be posted.>
+Gate: blocks | <Done item or stop rule it breaks>
 Plain: <what the finding means and why it matters, for the user, never posted>
 Evidence: <one line: what was read or measured>
 Step: measured | <trigger, first step of the flow>
@@ -42,17 +55,20 @@ Body: <one line for the PR description, if any>
 
 ## Totals
 Refuter: checked <n>, reworded <n>, dropped <n>.
+Round: <1 or 2>
 ```
 
 Rules for the file:
 
-- **Tags.** `blocking`, `should fix`, `question`, `nit`.
+- **Tags.** `blocking` for `blocks`. Use `should fix`, `question` or `nit` for `follow-up`.
+- **Gate.** The check requires `Gate: blocks | <Done item or stop rule it breaks>` or `Gate: follow-up | <one line>` on the first copy. It rejects malformed lines and mismatched tags on any copy.
+- **Round.** The check requires `Round: 1` or `Round: 2`. Put it under Totals.
 - **Reply.** A finding that sharpens another reviewer's thread ends its heading with `| reply <their comment id>`. It is posted inside their thread, never as a new one.
 - **Verdict.** `approve`, `approve after <one thing>`, `needs answer: <the question>`, `hold: <reason>`, or `scope: <what was checked>` for a linked PR read only where it meets the main one. Judge each linked PR on its own code: a wrong one gets `hold:` and a right one gets `approve`. Merge order between linked PRs goes in the review body ("merge after <link>") and never changes the verdict. Use `needs answer:` when the verdict depends on an answer only the author or product owner can give, such as `needs answer: should a read-only admin open events?`. It is not an approval and not a defect. A question that a code change answers stays a `question` finding. Use `approve after` only when the author has one thing left to do. Approve when nothing is serious and the work is in good faith. Judge "serious" by blast radius, not by how much you found. Only a `blocking` finding holds a PR, and a `blocking` finding always does. The check enforces both. Start a `hold:` reason with a verb about the PR ("conflicts with ...", "drops ..."); the page reads it as "Held because it <reason>". A PR that would carry an unapproved or DNM PR into its base is `blocking`, even when it currently cannot merge.
 - **Comment.** At most 50 words. A plain fact, then a direct ask. The ask is usually a question, and can be a plain statement of what needs changing.
 - **Links.** Every PR, issue, commit or comment a comment names is a markdown link to it: `[acme/orders-api#123](<url>)`, `[abc1234](<commit url>)`. GitHub links a bare `#123` to that number in the PR's own repo, and a bare sha or `repo#n` to nothing. A link counts as one word. The check enforces it.
 - **Voice.** Write it in the engineer voice from `../shared/voices/engineer.md`, and read that file before drafting. One plain fact, then a direct ask that names the fix. No pleasantries and no softeners, and no process words from this file (tags, "verdict", "good faith").
-- **Review body.** Empty when the PR is approved with no comments. When it is approved with comments, one sentence says the approval stands and the comments are inline, such as "Approving, since an existing order's refund still goes through, and the inline comment on the retry warning can be a follow-up." The check enforces it. One more sentence only when something has no line to sit on, such as the eval pass rates (old vs new, measured once) or a stale PR description. A second extra sentence fails the check.
+- **Review body.** Leave it empty on an approval with no comments. If approving with comments, explain why approval stands and mention the inline comments in one sentence. Allow one extra sentence for a measured comparison or an issue with the description. Two sentences total.
 - **PR-level comment.** A finding about code the diff does not touch but the change still reaches, or about a claim in the PR body, has no line to anchor on. Write `PR` in place of `<path>:<line>` and the PR URL as the link. It is posted as a PR comment and counts toward the cap like any other.
 - **Page colors.** The badge and tab dot follow the verdict: red for `hold`, yellow for `approve` with comments, `approve after` or `needs answer`, green for `approve` with none, grey for `scope`.
 - **Evidence.** At most 25 words, one line. Leave it out when the comment already names its proof.
