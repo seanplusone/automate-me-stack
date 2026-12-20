@@ -212,6 +212,7 @@ Everything lives under `plugins/automate-me/skills/`:
   - `skills/design-options`: proposes a design, or judges one, starting from what already exists. `cases/preset-field` and `cases/csv-export` score its judge mode with `check/score_judge.py`.
   - `skills/panel-check`: several reviewers with different lenses, a skeptic, and a blind judge mode for scoring.
   - `playbooks/learn-from-run.md`: turns misses into proposed rules. A person approves each one.
+  - `playbooks/build-a-scene.md`: builds a visual or 3D scene one round at a time with any agent that accepts an image. Each round starts from a reference image and a brief in the shape of `round-brief-shape.md`. `check_round_brief.py` fails a brief that lacks a part, and `cases/round-brief/` holds the synthetic fixtures.
   - `check_shared.py`: fails when a `../` path or link does not resolve, when a shared skill names the skill that calls it, or when a script is not called as `"$SKILL_DIR"/<path>`.
 
 ## Checks
