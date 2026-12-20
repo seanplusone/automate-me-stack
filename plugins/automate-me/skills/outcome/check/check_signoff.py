@@ -4,11 +4,12 @@ Usage:
   python3 check/check_signoff.py hash <brief.md>
   python3 check/check_signoff.py <brief.md>
 
-The hash covers the parsed Must-haves items joined by newlines. Verify commands
+The hash covers Must-haves and any Your decisions items. Verify commands
 are outside the hash. Only the human's yes about that Done allows writing:
 - Signed-off: <who>, <YYYY-MM-DD>, via <where the yes was given>, sha256=<hash>
 The check cannot tell who typed the line.
 """
+import json
 import hashlib
 import sys
 
@@ -17,7 +18,7 @@ from check_brief import SIGNOFF_HASH, parse
 
 NO_DONE = "The brief has no Must-haves slot."
 STOP_SIGNOFF = ("The brief has no human sign-off for its current Done. "
-                "Show the human the Done and ask them to sign off again.")
+                "Show the human the Done and any decisions and ask them to sign off again.")
 
 
 def stop(reason):
@@ -27,7 +28,12 @@ def stop(reason):
 
 def done_hash(text):
     slots, _, _ = parse(text)
-    return hashlib.sha256("\n".join(slots["Must-haves"]).encode("utf-8")).hexdigest()
+    # Preserve existing digests when the brief contains no decision record.
+    content = "\n".join(slots["Must-haves"])
+    if "Your decisions" in slots:
+        content = json.dumps({"done": slots["Must-haves"], "decisions": slots["Your decisions"]},
+                             ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()
 
 
 def signoff_problem(text):
