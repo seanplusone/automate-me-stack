@@ -23,7 +23,7 @@ The format:
       - <angle 2>
     - Self-compare: up to <1|2|3>
 
-Each slot appears once. Reference resolves against --root (default: the brief's folder).
+Each slot appears once. For a single approved camera use Extra angles: fixed view only. Reference resolves against --root (default: the brief's folder).
 Prints PASS or FAIL then indented detail lines, and exits 1 on FAIL.
 """
 import argparse
@@ -41,7 +41,7 @@ MANDATORY_DONT = "Don't hand-make anything an asset or a built-in tool already g
 
 SLOT = re.compile(r"^- ([A-Za-z '-]+?):(.*)$")
 ITEM = re.compile(r"^\s+- (.*)$")
-SELF_COMPARE = re.compile(r"^up to (\d+)$", re.I)
+SELF_COMPARE = re.compile(r"^up to ([1-3])$", re.I)
 MAIN_CAMERA = re.compile(r"^\W*(the )?main (camera|view|angle|shot)\b", re.I)
 
 SCALE_PARTS = [
@@ -57,7 +57,7 @@ def straight(s):
 
 def is_empty(val):
     s = val.strip().strip(".!?-_ ").lower()
-    return not s or s[0] in "<[" or s in EMPTY_WORDS
+    return s in EMPTY_WORDS or s.startswith("<") or bool(re.fullmatch(r"\[[^\]]*\]", s))
 
 
 def norm_line(s):
@@ -81,7 +81,7 @@ def parse(lines):
             continue
         m = SLOT.match(line)
         if m:
-            label = m.group(1).strip()
+            label = next((key for key in LABELS if key.casefold() == m.group(1).strip().casefold()), None)
             if label in LABELS:
                 entry = (m.group(2).strip(), [])
                 slots.setdefault(label, []).append(entry)
@@ -108,11 +108,34 @@ def check_reference(label, slot, root):
     vals = entries(slot)
     if not vals:
         return [f"missing: {label}"]
+    if len(vals) != 1:
+        return ["Reference: supply exactly one image"]
     ref = vals[0].strip().strip("`'\"")
     if os.path.splitext(ref)[1].lower() not in IMAGE_EXTS:
         return [f"Reference: not an image path: {ref}"]
-    if not os.path.isfile(os.path.join(root, ref)):
+    if os.path.isabs(ref):
+        return ["Reference: use a relative path"]
+    root = os.path.realpath(root)
+    target = os.path.realpath(os.path.join(root, ref))
+    if os.path.commonpath([root, target]) != root:
+        return [f"Reference: outside the project root: {ref}"]
+    if not os.path.isfile(target):
         return [f"Reference: file does not exist: {ref}"]
+    try:
+        with open(target, "rb") as image:
+            head = image.read(16)
+    except OSError:
+        return [f"Reference: cannot read: {ref}"]
+    # A header is evidence of type. It cannot verify that a renderer can decode the whole file.
+    signatures = {
+        ".png": head.startswith(b"\x89PNG\r\n\x1a\n"),
+        ".jpg": head.startswith(b"\xff\xd8\xff"),
+        ".jpeg": head.startswith(b"\xff\xd8\xff"),
+        ".webp": head[:4] == b"RIFF" and head[8:12] == b"WEBP",
+        ".gif": head.startswith((b"GIF87a", b"GIF89a")),
+    }
+    if not signatures[os.path.splitext(ref)[1].lower()]:
+        return [f"Reference: not an image of the named type: {ref}"]
     return []
 
 
@@ -124,8 +147,12 @@ def check_scale(label, slot, root):
     for item in vals:
         if ":" in item:
             k, v = item.split(":", 1)
-            if not is_empty(v):
-                found.add(k.strip().lower())
+            key = k.strip().lower()
+            if key in found:
+                return [f"Scale: repeated {k.strip()}"]
+            if is_empty(v):
+                return [f"Scale: missing {k.strip()}"]
+            found.add(key)
     return [f"Scale: missing {part}" for part in SCALE_PARTS if part.lower() not in found]
 
 
@@ -150,7 +177,10 @@ def check_angles(label, slot, root):
     vals = entries(slot)
     if not vals:
         return [f"missing: {label}"]
-    distinct = {norm_line(x) for x in vals if not MAIN_CAMERA.match(x)}
+    names = [norm_line(x) for x in vals]
+    if "fixed view only" in names:
+        return [] if len(names) == 1 else ["Extra angles: fixed view only must stand alone"]
+    distinct = {x for x in names if not MAIN_CAMERA.match(x)}
     if len(distinct) < 2:
         return [f"Extra angles: need at least 2 different angles, found {len(distinct)}"]
     return []
@@ -186,6 +216,9 @@ def check_round_brief(path, root=None):
         slots = parse(f)
     fails = []
     for label, seen in slots.items():
+        value, items = seen[0]
+        if entries(seen[0]) and any(is_empty(x) for x in (items + ([value] if value else []))):
+            fails.append(f"{label}: unfilled item")
         if len(seen) > 1:
             fails.append(f"slot appears {len(seen)} times: {label}")
     for label, fn in PARTS:

@@ -1,41 +1,22 @@
 # Playbook: Build a scene
 
-Build a visual or 3D scene with a coding agent, one small round at a time. It works with any agent that accepts an image and any renderer. The examples use a headless Blender script. Swap in your own renderer.
+Work on one visual decision per round. The person can point to a difference without knowing its design term. Any renderer that saves an image from a known camera will work.
 
-Most people cannot put a look into words, and they know it when they see it. So the person reacts to pictures. The person never has to describe what is wrong.
+When this work has an outcome brief, keep its approved requirements, sign-off and both Verify lists. Attach the round notes to that work. Passing the round check never authorizes a build, changes a requirement or replaces the project checks.
 
-Copy these steps into the todolist word for word.
+## Start once
 
-## Setup, once
-
-1. **Pick the reference.** Find 3 or 4 candidate photos of the look. Show them side by side. The person picks one. Save it in the project, for example `ref/hillside-village.png`.
-2. **Download assets first.** Use free CC0 libraries such as Poly Haven and ambientCG, or the renderer's built-in tools. The agent's sandbox may have no network, so fetch the files before the round and note their paths in the brief.
-3. **Make the base.** One script renders the scene headless from the main camera. Save it as `scene-r0.py`.
+1. **Use the reference the person chose.** Keep its original file intact. If they supply a crop, align the crop to that original. Exclude other people, eras and studies. Only offer candidate images when no target exists.
+2. **Save the starting point.** Record the reference, camera, light, pose, scale and a real render of the starting model. Keep the approved scene and its materials separate from experiments. Check for unsaved edits before opening a copy.
+3. **Check what is available.** Reuse approved assets and built-in tools. Respect restrictions on outside images, cost and services.
 
 ## Each round
 
-1. **Write the round brief** from [round-brief-shape.md](../round-brief-shape.md). It carries the reference image, a scale block, one goal, a done check, the files the agent may touch, the don'ts and the extra angles.
-2. **Check the brief.** Run `check_round_brief.py <brief.md>` from the plugin's `shared/` folder, with Python 3. Fix it until it prints PASS. Do not start the round on a FAIL.
-3. **Run the agent.** Hand it the brief and the reference image as an image, not as a description. How you pass an image depends on the agent, so use its own docs.
-4. **Self-compare.** The agent renders, compares its render to the reference, and fixes what differs. At most 3 times. Then it hands back.
-5. **Render other angles.** At least 2 camera angles that are not the main one. This catches scenery faked to look right from one camera.
-6. **Show a contact sheet.** One image with the reference and every render side by side. The person says which one is closer, or points at what is off. Do not ask for words.
-7. **Judge the real renders.** The person, or a different model than the builder, looks at the files. The agent saying it is done is never proof.
-8. **Lock the round.** If the person likes it, copy `scene-fixN.py` to `scene-rN.py`. The next round starts from `scene-rN.py`. If not, go back to step 1 with one new change.
-
-## Rules
-
-- **One change per round.** The brief names one goal. Two changes in a round hide which one helped.
-- **Reference photo first.** One photo can fix in one round what ten rounds of describing could not.
-- **Real assets first.** Every brief carries this line: "Don't hand-make anything an asset or a built-in tool already gives you." Without it, agents fake scenery with noise math.
-- **Scale first.** Every brief opens with a scale block. Nothing is hand-built one item at a time.
-  - Final scale: how many items, over how big an area.
-  - Maker and placement: the reusable maker, and the list of where each one goes.
-  - This round tunes: the one thing this round changes.
-- **Shape or size checks alone are not proof.** A check that counts objects or measures a box can pass on a scene that looks wrong.
-
-## Guards
-
-- Keep assets and references in the project, not in this plugin.
-- A brief that fails `check_round_brief.py` does not run.
-- A render only the agent has seen does not count.
+1. **Write the [round brief](../round-brief-shape.md).** Pick one change and say what must stay fixed. Agree on the visual test and stopping limit first. If a view is fixed, write `Extra angles: fixed view only`. Name the files each helper owns. One person or agent combines the changes.
+2. **Check the brief.** Run `python3 "$SKILL_DIR"/../shared/check_round_brief.py <brief.md> --root <project>`. Fix a failure before building. A pass only checks the brief.
+3. **Study the feature.** Mark the visible contours and overlap on the original. Measure both sides separately. Label soft edges and uncertain ends. A front image gives positions and widths. Treat depth as an estimate and measure the actual model separately.
+4. **Build a copy.** For round N, copy the last approved file to a new working file such as `scene-fix2.blend` for the second Blender attempt. Change only the named feature. Check shape in neutral material before judging the final material. Preserve controls and test a return to the starting pose.
+5. **Compare real renders.** Keep the camera, resolution and lights fixed. Label the reference, baseline and candidate by version. Show the detail and its larger context. For a fixed view, use only that view. Otherwise use the extra angles to catch flat scenery. Keep technical scores separate from the visual judgment.
+6. **Check the check.** Run the unchanged criteria on the starting point, a known bad example and the candidate. For a contour check, try a shifted outline and a missing fold. A correct score must catch both. If the test misses a known case, preserve its results and flag the gap. Agree on a replacement before changing the test.
+7. **Validate independently.** Give a fresh reviewer the goal, constraints, reference and matched renders before sharing scores or the builder's choice. Ask where the shape differs and what the tests could miss. Reproduce the findings. Report an unavailable review or disagreement.
+8. **Stop at the agreed limit.** Compare and revise within the brief's limit of one to three attempts. Keep each copy. Show remaining differences and any regression at the end of the round. Only the person can approve a candidate. After approval, save the selected working copy as the new version, for example `scene-r2.blend`. Keep earlier versions and the original reference.
