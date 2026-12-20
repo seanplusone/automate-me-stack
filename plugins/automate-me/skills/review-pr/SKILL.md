@@ -13,6 +13,8 @@ A good review is a few findings that are all true, that the author does not alre
 
 Answer one question. "Does this meet the brief's Done, and does it break a stop rule?" Never ask "what's left?" With no brief, use the acceptance criteria from playbook step 1 as Done. A stop rule is one the brief or the repo names.
 
+Try one input the tests might miss. For changes to data, permissions, verification or other high-impact behavior, start [a separate challenge](references/challenge.md) before sharing draft findings. Keep the independent evidence beside the existing review. It grants no permission to run a model or post comments.
+
 Each finding gets a Gate. Use `blocks` when it breaks Done or a stop rule. Tag it `blocking` and fix it in the same PR with no new brief. Use `follow-up` for everything else. Put each follow-up on the follow-up list using its Gate line. Follow-ups do not block the merge.
 
 When the PR has an outcome brief, run `python3 "$SKILL_DIR"/../outcome/check/check_test_map.py <brief> <base> --proof <proof dir>`. Use `Gate: blocks` for each flag about an unknown Done id, a Done line with no proving test, or an affected test or full suite that did not run. Report a `WARNING:` for an unmapped test with no `done:` marker as a visible finding with `Gate: follow-up`.
