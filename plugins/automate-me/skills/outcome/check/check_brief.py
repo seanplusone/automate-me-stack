@@ -9,6 +9,7 @@ The labels are fixed (see REQUIRED and OPTIONAL). Questions go in a block headed
 `## Questions`, as numbered lines `1. <question>?`.
 
 Fails when:
+- Run mode is present but invalid, or parallel work lacks a separate output plan;
 - a required slot is missing, or any slot label appears more than once;
 - a slot has no value and no items;
 - Signed-off is present but has no SHA-256 hash in its value;
@@ -42,10 +43,12 @@ import os
 import re
 import sys
 
+RUN_SLOTS = ["Run mode", "Parallel writes"]
 REQUIRED = ["Workstream", "Plan first", "Goal", "Decision", "Context", "Must-haves", "Taste", "Output", "Verify",
             "If stuck", "Skills", "Parking lot", "Unknowns"]
 OPTIONAL = ["Kind", "Design facts", "Signed-off"]
 LABELS = REQUIRED + OPTIONAL
+LABELS.extend(RUN_SLOTS)
 SLOT = re.compile(r"^- (" + "|".join(map(re.escape, LABELS)) + r")(?:\s*\([^)]*\))?:(.*)$", re.I)
 SUB = re.compile(r"^\s+[-*]\s+(.*)$")
 NUMBERED = re.compile(r"^(\d+)\.\s+(.*)$")
@@ -135,6 +138,53 @@ def find_workstreams(path):
         d = up
 
 
+def explicit_name(name):
+    """Require a concrete record label or a canonical relative path."""
+    markers = {"", "none", "tbd", "todo", "unknown", "n/a", "na"}
+    if name in markers or not re.fullmatch(r"[\w .#/-]+", name):
+        return False
+    for part in name.split("/"):
+        if part != part.strip() or part.rstrip(" .") in markers or not any(c.isalnum() for c in part):
+            return False
+    return True
+
+
+def parallel_shared_record(slots):
+    """A missing mode keeps old briefs serial. Never infer isolation from prose."""
+    mode = slots.get("Run mode", ["one-at-a-time"])
+    rows = slots.get("Parallel writes", [])
+    if mode == ["one-at-a-time"]:
+        return ["Parallel writes needs Run mode: parallel"] if rows else []
+    if mode != ["parallel"]:
+        return ["Run mode must be exactly parallel or one-at-a-time"]
+    if rows == ["read only"]:
+        return []
+    if not rows:
+        return ["parallel needs Parallel writes: read only or one row per output"]
+    sources, targets = set(), set()
+    for row in rows:
+        parts = [" ".join(part.casefold().split()) for part in row.split("|")]
+        if len(parts) != 4 or not all(explicit_name(name) for name in parts):
+            return ["Parallel writes needs owner | copy or seed | source | output"]
+        owner, action, source, target = parts
+        if action not in {"copy", "seed"}:
+            return [f"{owner}: copy or seed a distinct record before writing"]
+        if target in targets:
+            return [f"Parallel writes repeats output {target!r}"]
+        sources.add(source)
+        targets.add(target)
+    if sources & targets:
+        return ["Parallel writes would overwrite a source: " + ", ".join(sorted(sources & targets))]
+    # A directory owner would also control every output beneath that path.
+    for path in sources | targets:
+        parent = path
+        while "/" in parent:
+            parent = parent.rsplit("/", 1)[0]
+            if parent in targets or (path in targets and parent in sources):
+                return [f"Parallel writes overlaps {parent!r} and {path!r}"]
+    return []
+
+
 def check(text, path=None):
     slots, questions, counts = parse(text)
     results = []
@@ -153,6 +203,9 @@ def check(text, path=None):
     add("every required slot present", missing_slots)
     add("no slot repeated", [f"slot {s} appears {n} times" for s, n in counts.items() if n > 1])
     add("no empty slot", [f"slot {s} is empty" for s, items in slots.items() if not items])
+
+    if any(label in slots for label in RUN_SLOTS):
+        add("parallel-shared-record", parallel_shared_record(slots))
 
     if "Signed-off" in slots:
         signed_off = slots["Signed-off"]

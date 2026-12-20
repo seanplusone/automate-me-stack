@@ -167,6 +167,22 @@ After the yes:
 6. After the tests-first commit, run `python3 "$SKILL_DIR"/check/check_test_edits.py <tests-first sha>` before each fix commit and before `proof.py`. New tests are fine. On exit 2 (STOP), stop and report to the human. Never edit the test back to get past the stop.
 7. After the build, run `python3 "$SKILL_DIR"/check/proof.py run <brief.md> <out dir>` from the folder the Verify commands assume. It saves each command's exit code, the command, and its output as `<out dir>/verify-<id>.txt`. It also writes `<out dir>/proof-summary.txt` with the starting HEAD sha, whether the git tree is dirty, and a PASS or FAIL line. Paths under the out dir and gitignored files do not count as dirty. Keep the out dir with the PR evidence. The work is not done until `python3 "$SKILL_DIR"/check/proof.py check <brief.md> <out dir>` passes on a clean tree at that HEAD. It does not prove the command tests the right thing. The PR review still reads each command. `proof.py run` writes a seal in the git dir, so rerun it whenever you need fresh proof and never edit proof files. If hand-edited proof, proof with a stale sha edited to match HEAD, or copied proof would otherwise pass, `check` reports STOP with exit 2 until a human runs `proof.py --reset`. The seal cannot prevent forgery by an agent that edits the seal inside the git dir.
 
+### Running work in parallel
+
+Use `- Run mode: one-at-a-time` unless parallel work is authorized. Older briefs without a mode run one at a time. A suggestion in Skills never grants permission.
+
+For parallel work, add these lines before Questions. Use `- Parallel writes: read only` when nobody writes.
+
+```
+- Run mode: parallel
+- Parallel writes:
+  - eyes | copy | portrait | portrait-eyes
+  - hair | copy | portrait | portrait-hair
+  - tests | seed | order 1042 | order 1042 trial
+```
+
+Each row names one owner, an action, the original record or file, and a unique target. Use distinct names or relative paths. Use letters, digits, spaces, dots, hyphens, underscores or #. Reserve slashes for folders. Keep outputs outside each other and the source folders. One person integrates the results afterward. The checker compares declared names only. Verify that every actual write has a matching row, paths resolve separately and the copies exist before starting. If that fails, run one at a time.
+
 For parallel work, brief each subagent with one part of the brief and the same Verify and If stuck lines. A different worker in the `review` role checks the work before the results come back.
 
 ### Roles at a handoff
