@@ -2,6 +2,7 @@
 
 Usage: python3 check_writing.py <file>
 """
+import os
 import re
 import sys
 
@@ -23,6 +24,94 @@ FANCY_IS = ["serves as", "stands as", "boasts"]
 NOT_JUST = re.compile(r"\bnot (just|only|merely)\b[^.?!]*\bbut\b")
 ABSTRACT_NOUNS = ["substrate", "locus", "vantage", "nexus", "bedrock", "paradigm", "modality", "north star",
                   "flywheel", "endgame"]
+
+
+REQUIRE = re.compile(r"\b(must not|must|never|always)\b", re.I)
+LIST_AND_OR = re.compile(r",\s+(and|or)\s+", re.I)
+TRIGGER = re.compile(r"\buse (when|for|as|before|after|on)\b", re.I)
+PARENS = re.compile(r"\([^()]*\)")
+
+
+def strip_parens(s):
+    prev = None
+    while prev != s:
+        prev = s
+        s = PARENS.sub("", s)
+    return s
+
+
+def fused_conditions(sent):
+    """True when a sentence lists 3 or more conditions with commas and and/or."""
+    plain = strip_parens(sent)
+    return len(REQUIRE.findall(plain)) >= 3 and plain.count(",") >= 2 and LIST_AND_OR.search(plain)
+
+
+def frontmatter_and_body(text):
+    if not text.startswith("---"):
+        return None, text
+    rest = text[3:]
+    if rest.startswith("\n"):
+        rest = rest[1:]
+    end = rest.find("\n---")
+    if end < 0:
+        return None, text
+    meta = rest[:end]
+    body = rest[end + 4:]
+    if body.startswith("\n"):
+        body = body[1:]
+    return meta, body
+
+
+def description_of(meta):
+    match = re.search(r"^description:\s*(.*)$", meta, re.M)
+    if not match:
+        return None
+    first = match.group(1)
+    rest = meta[match.end():]
+    if re.match(r">-?\s*$|\|-?\s*$", first):
+        lines = []
+        for line in rest.splitlines():
+            if re.match(r"^[A-Za-z0-9_-]+:", line):
+                break
+            lines.append(line)
+        return norm("\n".join(lines)) or None
+    if first[:1] in "'\"" and len(first) >= 2 and first.endswith(first[:1]):
+        return first[1:-1]
+    if first.strip():
+        return first.strip().strip('"').strip("'")
+    lines = []
+    for line in rest.splitlines():
+        if re.match(r"^[A-Za-z0-9_-]+:", line):
+            break
+        lines.append(line)
+    return norm("\n".join(lines)) or None
+
+
+def check_skill_md(path):
+    fails = []
+    text = open(path).read()
+    meta, body = frontmatter_and_body(text)
+    body_lines = body.splitlines()
+    if len(body_lines) > 500:
+        fails.append(
+            f"SKILL.md body is over 500 lines ({len(body_lines)}); move detail to references/"
+        )
+    folder = os.path.basename(os.path.dirname(os.path.abspath(path)))
+    if meta is None:
+        fails.append("SKILL.md name does not match the folder; add YAML frontmatter")
+        fails.append("SKILL.md description must be 80 to 1024 characters")
+        fails.append("SKILL.md description needs a when-to-use trigger")
+        return fails
+    name_match = re.search(r"^name:\s*[\"']?([A-Za-z0-9-]+)[\"']?\s*$", meta, re.M)
+    name = name_match.group(1) if name_match else ""
+    if name != folder:
+        fails.append(f"SKILL.md name does not match the folder {folder}")
+    desc = description_of(meta)
+    if desc is None or not (80 <= len(desc) <= 1024):
+        fails.append("SKILL.md description must be 80 to 1024 characters")
+    if not desc or not TRIGGER.search(desc):
+        fails.append("SKILL.md description needs a when-to-use trigger")
+    return fails
 
 
 def check_writing(path):
@@ -66,8 +155,12 @@ def check_writing(path):
         for sent in sentences(re.sub(r"^[#>*\-\s]+", "", line)):
             if len(sent.split()) > 30:
                 fails.append(f"{where} W9 sentence over 30 words; split it, keeping the articles (W11)")
+            if fused_conditions(sent):
+                fails.append(f"{where} W27 sentence joins 3 or more conditions with commas and and/or; use a list")
         if re.search(r"(→|->|=>)", line):
             fails.append(f"{where} W11 arrow in prose")
+    if os.path.basename(path) == "SKILL.md":
+        fails.extend(check_skill_md(path))
     report(f"writing: {path}", fails)
     return fails
 

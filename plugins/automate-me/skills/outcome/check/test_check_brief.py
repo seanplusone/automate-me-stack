@@ -1,35 +1,40 @@
 """Run: python3 check/test_check_brief.py"""
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from check_brief import asks, check, classify, eval_cases, parse  # noqa: E402
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from check_brief import check, find_workstreams  # noqa: E402
 
 FAILS = []
 RAN = []
 
+# done: m5
+# done: m1
 GOOD = """# Brief: t
 
+- Workstream: demo
 - Kind: search/decide
 - Plan first: none needed
-- Goal:
-  - Find 10 listings.
-  - unknown: Tour or apply?
-- Done:
-  - 3 bed. Proof is the listing.
+- Goal: Find 10 listings.
+- Decision: unknown: Tour or apply?
+- Context: The couple pays 2000.
+- Must-haves:
+  - [m1] 3 bed. Proof is the listing.
+  - [merge] The listings pass the final checks.
 - Taste: Modern, flag don't filter. Signal is the kitchen photo.
-- Output: 10 rows with link and price, as a list in the reply.
-- Constraints: Stop after one peek. Report only.
-- Tools: A browser that opens photos. Write first: none.
-- Agents and roles: One agent searches. A second person checks the list.
-- Run mode: one-at-a-time
-- Evals:
-  - Pass: a listing with 3 beds and a photo is kept.
-  - Fail: a listing with no photo is dropped.
-- Verification: Every claim names its photo, or says guess.
+- Output: 10 rows with link and price.
+- Verify:
+  - Each round:
+  - m1: `python3 check_listings.py`
+  - Before merge:
+  - merge: `python3 check_all.py`
+- If stuck: Stop after one peek.
 - Skills: none.
 - Parking lot: none.
 - Unknowns:
@@ -40,43 +45,36 @@ GOOD = """# Brief: t
 1. Tour or apply?
 """
 
-MIN = """# Brief: t
 
-- Goal: Find 10 listings.
-- Done: 3 bed. Proof is the listing.
-- Output: 10 rows in the reply.
-- Constraints: Stop after one peek.
-- Tools: A browser. Write first: none.
-- Agents and roles: One agent searches.
-- Run mode: one-at-a-time
-- Evals:
-  - Pass: keep a 3 bed listing.
-  - Fail: drop a listing with no photo.
-- Verification: Every claim names its photo, or says guess.
-"""
+def failed(text, path=None):
+    return {name for name, fails in check(text, path) if fails}
 
 
-def failed(text):
-    return {name for name, fails in check(text) if fails}
-
-
-def expect(name, text, want):
+def expect(name, text, want, path=None):
     RAN.append(name)
-    got = failed(text)
+    got = failed(text, path)
     if got != want:
         FAILS.append(f"{name}: wanted {sorted(want)}, got {sorted(got)}")
 
 
-def outcome(text):
-    """'fail', 'ask' or 'pass' for a whole brief, by the exit-code precedence."""
-    return "fail" if failed(text) else "ask" if asks(text) else "pass"
+def statuses(text, path=None):
+    out = {}
+    for name, fails in check(text, path):
+        if fails is None:
+            out[name] = "SKIP"
+        elif fails == []:
+            out[name] = "PASS"
+        else:
+            out[name] = "FAIL"
+    return out
 
 
-def expect_outcome(name, text, want):
+def expect_statuses(name, text, want, path=None):
     RAN.append(name)
-    got = outcome(text)
-    if got != want:
-        FAILS.append(f"{name}: wanted {want}, got {got}; failed {sorted(failed(text))}, asks {asks(text)}")
+    got = statuses(text, path)
+    got_subset = {k: got.get(k) for k in want}
+    if got_subset != want:
+        FAILS.append(f"{name}: wanted {want!r}, got {got_subset!r}")
 
 
 def swap(old, new, text=GOOD):
@@ -88,541 +86,524 @@ PRESENT, REPEAT, EMPTY = "every required slot present", "no slot repeated", "no 
 PLAN, TAGS, DEFAULT = "Plan first says yes or none needed", "tagged items in their slots", "no default beside an unknown"
 UNK, LIST, QS, TRAP = ("every unknown has a question", "Unknowns list matches the slots",
                        "at most 3 questions, each a question", "no bare trap adjective")
+HAS_ID = "every Must-have has an id"
+VERIFY_BLOCK = GOOD[GOOD.index("- Verify:"):GOOD.index("\n- If stuck:")]
+VERIFY_LISTS = "Verify has Each round and Before merge lists"
+HAS_VERIFY = "every Must-have id has a Verify line"
+HAS_CMD = "every Verify line has a backticked command"
+KNOWN_ID = "every Verify line names a Must-have id"
+UNIQUE_ID = "no id used twice"
+WS_FILE = "a briefs/WORKSTREAMS file exists"
+WS_SPACE = "WORKSTREAMS lines have no leading or trailing whitespace"
+WS_LISTED = "Workstream is in the nearest WORKSTREAMS"
+WS_FOLDER = "Workstream matches the parent folder"
+DESIGN_FACTS = "Kind ui has a Design facts path"
+DESIGN_FACTS_EXISTS = "Design facts path exists"
 
 expect("good brief passes", GOOD, set())
-expect("required slots alone pass", MIN, set())
-EVALS = """- Evals:
-  - Pass: keep a 3 bed listing.
-  - Fail: drop a listing with no photo.
-"""
-expect("missing Evals", MIN.replace(EVALS, ""), {PRESENT})
-for label, line in (
-    ("Goal", "- Goal: Find 10 listings.\n"),
-    ("Done", "- Done: 3 bed. Proof is the listing.\n"),
-    ("Output", "- Output: 10 rows in the reply.\n"),
-    ("Constraints", "- Constraints: Stop after one peek.\n"),
-    ("Tools", "- Tools: A browser. Write first: none.\n"),
-    ("Agents and roles", "- Agents and roles: One agent searches.\n"),
-    ("Evals", EVALS),
-    ("Verification", "- Verification: Every claim names its photo, or says guess.\n"),
-):
-    expect(f"missing {label}", MIN.replace(line, ""), {PRESENT})
-
-CASE = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cases", "missing-evals", "runs", "run-1", "brief.md"))
-with open(CASE) as handle:
-    case_text = handle.read()
-expect("missing-evals case fails the shape check", case_text, {PRESENT})
-RAN.append("missing-evals case names only Evals")
-details = [f for _, fails in check(case_text) for f in fails]
-if details != ["missing slot: Evals"]:
-    FAILS.append(f"missing-evals case names only Evals: got {details}")
-
+expect("Workstream is required", swap("- Workstream: demo\n", ""), {PRESENT})
+expect("no path skips workstream path checks", swap("- Workstream: demo", "- Workstream: not-a-real-workstream"), set())
+expect("missing slot", swap("- Output: 10 rows with link and price.\n", ""), {PRESENT})
 expect("repeated slot", swap("- Skills: none.\n", "- Skills: none.\n- Skills: review-prd.\n"), {REPEAT})
 expect("empty slot", swap("- Skills: none.", "- Skills:"), {EMPTY})
-expect("Plan first is optional", swap("- Plan first: none needed\n", ""), set())
+expect("Plan first is required", swap("- Plan first: none needed\n", ""), {PRESENT})
 expect("Plan first yes with a plan", swap("- Plan first: none needed", "- Plan first: yes: show the sources first."), set())
 expect("Plan first unknown fails", swap("- Plan first: none needed", "- Plan first: unknown: Want a plan?"), {PLAN})
 expect("Kind is optional", swap("- Kind: search/decide\n", ""), set())
-expect("Taste is optional", swap("- Taste: Modern, flag don't filter. Signal is the kitchen photo.\n", ""), set())
-expect("Skills, Parking lot and Unknowns are optional",
-       swap("- Skills: none.\n- Parking lot: none.\n- Unknowns:\n  - unknown: Tour or apply?\n", ""), set())
 expect("label with a bracketed note", swap("- Taste: Modern", "- Taste (flag, don't filter): Modern"), set())
 expect("label with a bracketed note is still one slot", swap("- Skills: none.", "- Skills: none.\n- Skills (later): review-prd."), {REPEAT})
-expect("investigate in Done and out of scope in Constraints",
-       swap("  - 3 bed. Proof is the listing.", "  - 3 bed. Proof is the listing.\n  - investigate: Does the listing say laundry?",
-            swap("- Constraints: Stop after one peek. Report only.", "- Constraints:\n  - Stop after one peek. Report only.\n  - out of scope: houses.")), set())
+expect("investigate and out of scope in Must-haves",
+       swap("  - [m1] 3 bed. Proof is the listing.",
+            "  - [m1] 3 bed. Proof is the listing.\n  - investigate: Does the listing say laundry?\n  - out of scope: houses."), set())
 expect("out of scope in Taste fails", swap("- Taste: Modern, flag don't filter. Signal is the kitchen photo.", "- Taste:\n  - Modern, flag don't filter. Signal is the kitchen photo.\n  - out of scope: reviews."), {TAGS})
-expect("how in Agents and roles", swap("- Agents and roles: One agent searches. A second person checks the list.",
-                                        "- Agents and roles:\n  - One agent searches.\n  - how: in parallel, one agent per source."), set())
-expect("how in Verification fails", swap("- Verification: Every claim names its photo, or says guess.", "- Verification:\n  - Every claim names its photo, or says guess.\n  - how: in parallel."), {TAGS})
-expect("default beside an unknown", swap("- Output: 10 rows with link and price, as a list in the reply.",
-                                        "- Output:\n  - unknown: Which fields?\n  - default: link and price."), {DEFAULT})
-expect("default inside an unknown question passes", swap("- Output: 10 rows with link and price, as a list in the reply.",
-                                                          "- Output: unknown: Should the default be price?"), set())
-expect("default word in a slot with no unknown is fine", swap("- Output: 10 rows with link and price, as a list in the reply.", "- Output: 10 rows; the default sort is price."), set())
+expect("how in Skills", swap("- Skills: none.", "- Skills:\n  - none.\n  - how: in parallel, one agent per source."), set())
+expect("how in Output fails", swap("- Output: 10 rows with link and price.", "- Output:\n  - 10 rows with link and price.\n  - how: in parallel."), {TAGS})
+expect("default beside an unknown", swap("- Output: 10 rows with link and price.", "- Output: unknown: Which fields? Default offered: link and price."), {DEFAULT})
+expect("default word in a slot with no unknown is fine", swap("- Output: 10 rows with link and price.", "- Output: 10 rows; the default sort is price."), set())
 expect("label case does not matter", swap("- Parking lot:", "- parking lot:"), set())
-expect("bare unknown", swap("- unknown: Tour or apply?", "- unknown"), {UNK})
-expect("unknown with no question mark", swap("unknown: Tour or apply?", "unknown: tour or apply"), {UNK})
-expect("unknown with a note after the question", swap("unknown: Tour or apply?", "unknown: Tour or apply? The speaker never said."), set())
+expect("bare unknown", swap("- Decision: unknown: Tour or apply?", "- Decision: unknown"), {UNK})
+expect("unknown with no question mark", swap("- Decision: unknown: Tour or apply?", "- Decision: unknown: tour or apply"), {UNK})
+expect("unknown with a note after the question", swap("- Decision: unknown: Tour or apply?", "- Decision: unknown: Tour or apply? The speaker never said."), set())
 expect("unknown in a sentence is prose, not a marker",
-       swap("  - 3 bed. Proof is the listing.", "  - 3 bed. A rule answers yes, no or unknown."), set())
+       swap("  - [m1] 3 bed. Proof is the listing.", "  - [m1] 3 bed. A rule answers yes, no or unknown."), set())
 expect("Unknowns none while a slot is unknown", swap("- Unknowns:\n  - unknown: Tour or apply?", "- Unknowns: none"), {LIST})
 expect("Unknowns holds a non-marker", swap("  - unknown: Tour or apply?\n\n", "  - unknown: Tour or apply?\n  - move-in date\n\n"), {LIST})
 expect("unknowns but no questions", swap("## Questions\n\n1. Tour or apply?\n", ""), {QS})
 expect("four questions", GOOD + "2. A?\n3. B?\n4. C?\n", {QS})
 expect("three questions", GOOD + "2. A?\n3. B?\n", set())
 expect("question with no mark", GOOD + "2. Tell me the date.\n", {QS})
-expect("no unknowns, no questions",
-       swap("- Goal:\n  - Find 10 listings.\n  - unknown: Tour or apply?", "- Goal: Find 10 listings.",
-            swap("- Unknowns:\n  - unknown: Tour or apply?", "- Unknowns: none",
-                 swap("## Questions\n\n1. Tour or apply?\n", ""))), set())
+expect("no unknowns, no questions", swap("- Decision: unknown: Tour or apply?", "- Decision: Which to tour.",
+                                         swap("- Unknowns:\n  - unknown: Tour or apply?", "- Unknowns: none",
+                                              swap("## Questions\n\n1. Tour or apply?\n", ""))), set())
 expect("bare adjective", swap("- Taste: Modern, flag don't filter. Signal is the kitchen photo.", "- Taste: modern"), {TRAP})
 expect("two bare adjectives with filler", swap("- Taste: Modern, flag don't filter. Signal is the kitchen photo.", "- Taste: it should be clean and modern"), {TRAP})
-expect("adjective in a sub-item", swap("  - 3 bed. Proof is the listing.", "  - 3 bed. Proof is the listing.\n  - Correct."), {TRAP})
+expect("adjective in a sub-item", swap("- Taste: Modern, flag don't filter. Signal is the kitchen photo.", "- Taste:\n  - Modern, flag don't filter. Signal is the kitchen photo.\n  - Correct."), {TRAP})
 expect("adjective with a signal passes", swap("- Taste: Modern, flag don't filter. Signal is the kitchen photo.", "- Taste: modern kitchen in the photos"), set())
-expect("check is filler, so a bare correct fails", swap("- Taste: Modern, flag don't filter. Signal is the kitchen photo.", "- Taste: Check it is correct."), {TRAP})
 
-PLACE = "no placeholder"
-REQUIRED = ["Goal", "Done", "Output", "Constraints", "Tools", "Agents and roles", "Run mode", "Evals", "Verification"]
-TBD = "# Brief: t\n" + "".join(f"- {s}: TBD\n" for s in REQUIRED)
-RAN.append("every slot TBD names each required slot")
-tbd_msgs = [f for _, fails in check(TBD) for f in fails]
-if not all(any(s in msg and "placeholder" in msg for msg in tbd_msgs) for s in REQUIRED):
-    FAILS.append(f"every slot TBD names each required slot: {tbd_msgs}")
+expect("missing id",
+       swap("  - [m1] 3 bed. Proof is the listing.", "  - [m1] 3 bed. Proof is the listing.\n  - 2 bath. Proof is the listing."), {HAS_ID})
+expect("Must-have id with no Verify line",
+       swap("  - [m1] 3 bed. Proof is the listing.", "  - [m1] 3 bed. Proof is the listing.\n  - [m2] 2 bath. Proof is the listing."), {HAS_VERIFY})
+expect("prose-only Verify line",
+       swap("  - m1: `python3 check_listings.py`", "  - m1: Check the listings by hand."), {HAS_CMD})
+expect("empty backticks in Verify line",
+       swap("  - m1: `python3 check_listings.py`", "  - m1: `   `"), {HAS_CMD})
+expect("unknown id in Verify line",
+       swap("  - m1: `python3 check_listings.py`", "  - m1: `python3 check_listings.py`\n  - m2: `python3 check_bath.py`"), {KNOWN_ID})
+expect("Verify line with no id at all",
+       swap(VERIFY_BLOCK, "- Verify: Every claim names its photo, or says guess."),
+       {HAS_VERIFY, HAS_CMD, KNOWN_ID, VERIFY_LISTS})
+expect("duplicate id among Must-haves",
+       swap("  - [m1] 3 bed. Proof is the listing.", "  - [m1] 3 bed. Proof is the listing.\n  - [m1] 2 bath. Proof is the listing."), {UNIQUE_ID})
+expect("duplicate id among Verify lines",
+       swap("  - m1: `python3 check_listings.py`", "  - m1: `python3 check_listings.py`\n  - m1: `python3 check_other.py`"), {UNIQUE_ID})
+expect("investigate, out of scope, and unknown need no id or Verify line",
+       swap("  - [m1] 3 bed. Proof is the listing.",
+            "  - [m1] 3 bed. Proof is the listing.\n  - investigate: Does it allow pets?\n  - out of scope: houses.\n  - unknown: Need parking?"), set())
+expect("two rules with two Verify lines pass",
+       swap("  - [m1] 3 bed. Proof is the listing.", "  - [m1] 3 bed. Proof is the listing.\n  - [m2] 2 bath. Proof is the listing.",
+            swap("  - m1: `python3 check_listings.py`", "  - m1: `python3 check_listings.py`\n  - m2: `python3 check_bath.py`")), set())
+expect("Verify none with only investigate items passes",
+       swap("  - [m1] 3 bed. Proof is the listing.\n  - [merge] The listings pass the final checks.", "  - investigate: Does it allow pets?",
+            swap(VERIFY_BLOCK, "- Verify: none")), set())
+expect("Verify none with a rule fails",
+       swap(VERIFY_BLOCK, "- Verify: none"), {HAS_VERIFY})
+expect("note after Verify command passes",
+       swap("  - m1: `python3 check_listings.py`", "  - m1: `python3 check_listings.py` exits 0 when all rows match"), set())
+expect("Verify command may contain colon-space and command substitution",
+       swap("  - m1: `python3 check_listings.py`", "  - m1: `python3 -c \"print('a: b')\" && echo $(date)`"), set())
+expect("id with underscore and hyphen passes",
+       swap("  - [m1] 3 bed. Proof is the listing.", "  - [bed_3-ok] 3 bed. Proof is the listing.",
+            swap("  - m1: `python3 check_listings.py`", "  - bed_3-ok: `python3 check_listings.py`")), set())
+expect("hedged rule with Verify passes",
+       swap("  - [m1] 3 bed. Proof is the listing.", "  - [m1] 3 bed (hedged, confirm). Proof is the listing."), set())
+expect("code span after prose in Verify line fails",
+       swap("  - m1: `python3 check_listings.py`", "  - m1: The status is `example`."), {HAS_CMD})
+expect("leading spaces before the command pass",
+       swap("  - m1: `python3 check_listings.py`", "  - m1:  `python3 check_listings.py`"), set())
+expect("empty span at the start of a Verify line fails",
+       swap("  - m1: `python3 check_listings.py`", "  - m1: `` then a note"), {HAS_CMD})
+expect("whitespace-only span then a note fails",
+       swap("  - m1: `python3 check_listings.py`", "  - m1: `   ` then a note"), {HAS_CMD})
+expect("command first with a later code span in the note passes",
+       swap("  - m1: `python3 check_listings.py`", "  - m1: `python3 check_listings.py` see `listings.csv`"), set())
 
-for ph in ("TBD", "TODO", "N/A", "...", "-", "?", "(later)", "[later]", "none"):
-    RAN.append(f"Evals placeholder {ph}")
-    msgs = [f for _, fails in check(MIN.replace(EVALS, f"- Evals: {ph}\n")) for f in fails]
-    if not any("Evals" in msg and "placeholder" in msg for msg in msgs):
-        FAILS.append(f"Evals placeholder {ph}: {msgs}")
 
-# Real Evals content with no fail case asks rather than fails (round 4).
-expect_outcome("pass case only asks", MIN.replace(EVALS, "- Evals:\n  - Pass: keep a 3 bed listing.\n"), "ask")
-expect("should pass and should fail", MIN.replace(EVALS, "- Evals: One row should pass, and one row should fail.\n"), set())
-expect("numbered evals", MIN.replace(EVALS, "- Evals:\n  1. Pass: keep a listing.\n  2. Fail: drop a listing.\n"), set())
-expect("evals inside a fence", MIN.replace(EVALS, "```\n- Evals:\n  - Pass: keep a listing.\n  - Fail: drop a listing.\n```\n"), {PRESENT})
-expect("evals inside a tilde fence", MIN.replace(EVALS, "~~~\n- Evals:\n  - Pass: keep a listing.\n  - Fail: drop a listing.\n~~~\n"), {PRESENT})
-expect("write first none with no tool is a placeholder",
-       MIN.replace("- Tools: A browser. Write first: none.\n", "- Tools: write first: none\n"), {PLACE})
-expect("one line pass and fail", MIN.replace(EVALS, "- Evals: Pass: keep a row. Fail: drop a row.\n"), set())
-expect("bold pass and fail", MIN.replace(EVALS, "- Evals:\n  - **Pass:** keep a row.\n  - **Fail:** drop a row.\n"), set())
-expect("must pass and must fail", MIN.replace(EVALS, "- Evals: One row must pass, and one row must fail.\n"), set())
-expect("real text in parentheses", MIN.replace("- Output: 10 rows in the reply.\n", "- Output: (one PDF of 24 half-sheet cards).\n"), set())
-expect("none with a reason on Tools",
-       MIN.replace("- Tools: A browser. Write first: none.\n", "- Tools: none: the person already has the pages.\n"), set())
-expect("none with a reason on Constraints",
-       MIN.replace("- Constraints: Stop after one peek.\n", "- Constraints: none: this search has no hard stop.\n"), set())
-expect("bare none on Constraints", MIN.replace("- Constraints: Stop after one peek.\n", "- Constraints: none.\n"), {PLACE})
+def expect_details(name, text, check_name, want):
+    RAN.append(name)
+    got = dict(check(text))[check_name]
+    if got != want:
+        FAILS.append(f"{name}: wanted {want!r}, got {got!r}")
 
-for bad in ("- Evals:\n  - Pass: TBD\n  - Fail: drop a row.\n",
-            "- Evals:\n  - Pass: keep a row.\n  - Fail: TBD\n",
-            "- Evals:\n  - Pass:\n  - Fail: drop a row.\n",
-            "- Evals:\n  - Pass: keep a row.\n  - Fail:\n"):
-    RAN.append(f"bad eval {bad.splitlines()[-1]}")
-    msgs = [m for _, fs in check(MIN.replace(EVALS, bad if bad.endswith("\n") else bad + "\n")) for m in fs]
-    if not any("Evals" in m for m in msgs):
-        FAILS.append(f"bad eval not named: {bad!r} -> {msgs}")
 
-expect_outcome("Fail-safe is not a fail case, so it asks",
-               MIN.replace(EVALS, "- Evals:\n  - Pass: keep a row.\n  - Fail-safe: the run stops.\n"), "ask")
+expect_details("Verify detail when command is not first",
+               swap("  - m1: `python3 check_listings.py`", "  - m1: Shown by `python3 check_listings.py`."),
+               HAS_CMD,
+               [f"Verify: {repr('m1')} has a backticked command, but not first; the command must come first"])
+expect_details("Verify detail when no backticked command",
+               swap("  - m1: `python3 check_listings.py`", "  - m1: Shown by the listing page."),
+               HAS_CMD,
+               [f"Verify: {repr('m1')} has no backticked command; the command must come first"])
+no_id_later = "Shown by `python3 check_listings.py`."
+no_id_none = "Shown by the listing page."
+no_id_first = "`python3 check_listings.py` output."
+expect_details("Verify detail with no id prefix",
+               swap("  - m1: `python3 check_listings.py`",
+                    f"  - {no_id_later}\n  - {no_id_none}\n  - {no_id_first}\n  - m1: `python3 check_listings.py`"),
+               HAS_CMD,
+               [f"Verify: {repr(no_id_later)} has a backticked command, but not first; the command must come first",
+                f"Verify: {repr(no_id_none)} has no backticked command; the command must come first"])
+expect_details("Verify detail is empty for GOOD", GOOD, HAS_CMD, [])
 
-for ph in ("**TBD**", "`TBD`", "TBD!", "TBD:", "N / A", "TBD later", "TBC", "<goal here>", "{{goal}}", "placeholder"):
-    RAN.append(f"required placeholder {ph}")
-    msgs = [m for _, fs in check(MIN.replace("- Goal: Find 10 listings.\n", f"- Goal: {ph}\n")) for m in fs]
-    if not any("Goal" in m and "placeholder" in m for m in msgs):
-        FAILS.append(f"required placeholder {ph}: {msgs}")
 
-after = MIN.replace(
-    "- Evals:\n  - Pass: keep a 3 bed listing.\n  - Fail: drop a listing with no photo.\n",
-    "- Evals:\n````\nignored\n```\nstill inside\n````\n  - Pass: keep a listing.\n  - Fail: drop a listing.\n",
+def expect_fast(name, text, want, limit=1.0):
+    RAN.append(name)
+    start = time.perf_counter()
+    results = check(text)
+    elapsed = time.perf_counter() - start
+    got = {check_name for check_name, fails in results if fails}
+    reasons = []
+    if got != want:
+        reasons.append(f"wanted {sorted(want)}, got {sorted(got)}")
+    if elapsed >= limit:
+        reasons.append(f"took {elapsed:.3f}s, limit {limit:.1f}s")
+    if reasons:
+        FAILS.append(f"{name}: {'; '.join(reasons)}")
+
+
+expect_fast("unclosed backtick in Verify line does not backtrack",
+            swap("  - m1: `python3 check_listings.py`", "  - m1: `" + "a" * 100000), {HAS_CMD})
+expect_fast("long whitespace backticks in Verify line do not backtrack",
+            swap("  - m1: `python3 check_listings.py`", "  - m1: `" + " " * 100000 + "`"), {HAS_CMD})
+
+FIXTURES = os.path.join(HERE, "fixtures")
+CHECK = os.path.join(HERE, "check_brief.py")
+
+
+def expect_fixture(filename, want_fail, not_fail=(), want_pattern=None, want_skip=(), name=None, isolate=False, want_exit=1):
+    name = name or f"fixture {filename}"
+    RAN.append(name)
+    path = os.path.join(FIXTURES, filename)
+    if not os.path.exists(path):
+        path = os.path.join(HERE, filename)
+    tmp = None
+    if isolate:
+        top = filename.split("/", 1)[0]
+        base = FIXTURES if os.path.exists(os.path.join(FIXTURES, filename)) else HERE
+        tmp = tempfile.mkdtemp()
+        shutil.copytree(os.path.join(base, top), os.path.join(tmp, top))
+        path = os.path.join(tmp, filename)
+    try:
+        proc = subprocess.run([sys.executable, CHECK, path],
+                              capture_output=True, text=True)
+    finally:
+        if tmp is not None:
+            shutil.rmtree(tmp)
+    lines = proc.stdout.splitlines()
+    if want_fail is None:
+        if proc.returncode != 0:
+            FAILS.append(f"{name}: wanted exit 0, got {proc.returncode}")
+        return
+    line = f"FAIL {want_fail}"
+    if proc.returncode != want_exit or line not in lines:
+        FAILS.append(f"{name}: wanted exit {want_exit} with {line!r}, got exit {proc.returncode}")
+        return
+    reasons = []
+    for bad in not_fail:
+        if f"FAIL {bad}" in lines:
+            reasons.append(f"did not want FAIL {bad!r}")
+    for skip in want_skip:
+        if f"SKIP {skip}" not in lines:
+            reasons.append(f"wanted SKIP {skip!r}")
+        if f"PASS {skip}" in lines:
+            reasons.append(f"did not want PASS {skip!r}")
+    if want_pattern and not re.search(want_pattern, proc.stdout, re.I):
+        reasons.append(f"wanted /{want_pattern}/ in output")
+    if reasons:
+        FAILS.append(f"{name}: {'; '.join(reasons)}")
+
+
+expect_fixture("briefs/demo/valid.md", None)
+expect_fixture("briefs/demo/missing-id.md", HAS_ID)
+expect_fixture("briefs/demo/missing-verify.md", HAS_VERIFY, want_exit=2)
+expect_fixture("briefs/demo/prose-only.md", HAS_CMD)
+expect_fixture("briefs/demo/unknown-id.md", KNOWN_ID)
+expect_fixture("briefs/demo/duplicate-id.md", UNIQUE_ID)
+expect_fixture("briefs/demo/no-workstream.md", PRESENT)
+# Separate tree with demo-only WORKSTREAMS: unknown-list/briefs/ghost/unknown-workstream.md
+expect_fixture("unknown-list/briefs/ghost/unknown-workstream.md", WS_LISTED, not_fail=(WS_FOLDER,), want_exit=2)
+expect_fixture("briefs/demo/folder-mismatch.md", WS_FOLDER, not_fail=(WS_LISTED,))
+expect_fixture("no-list/briefs/demo/brief.md", WS_FILE, not_fail=(WS_LISTED, WS_FOLDER),
+               want_pattern=r"create.*WORKSTREAMS", isolate=True, want_exit=2)
+expect_fixture("briefs/demo/no-verify-command.md", HAS_CMD)
+expect_fixture("briefs/demo/no-workstream.md", PRESENT,
+               want_pattern=r"add `?- Workstream: demo`?",
+               name="no-workstream fixture suggests folder workstream")
+expect_fixture("briefs/demo/no-workstream.md", PRESENT,
+               want_skip=(WS_FILE, WS_LISTED, WS_FOLDER),
+               name="no-workstream fixture skips workstream path checks")
+expect_fixture("no-list/briefs/demo/brief.md", WS_FILE,
+               not_fail=(WS_LISTED, WS_FOLDER),
+               want_pattern=r"create.*WORKSTREAMS",
+               want_skip=(WS_LISTED, WS_FOLDER),
+               name="no-list fixture skips downstream workstream checks",
+               isolate=True, want_exit=2)
+
+
+def expect_find_workstreams_from_subfolder():
+    name = "find_workstreams from subfolder finds root list"
+    RAN.append(name)
+    with tempfile.TemporaryDirectory() as root:
+        briefs_dir = os.path.join(root, "briefs")
+        app_dir = os.path.join(root, "app")
+        os.makedirs(briefs_dir)
+        os.makedirs(app_dir)
+        ws_file = os.path.join(briefs_dir, "WORKSTREAMS")
+        with open(ws_file, "w") as f:
+            f.write("demo\n")
+        dummy = os.path.join(app_dir, "brief.md")
+        with open(dummy, "w") as f:
+            f.write("")
+        got = find_workstreams(dummy)
+        want = os.path.abspath(ws_file)
+        if got != want:
+            FAILS.append(f"{name}: wanted {want!r}, got {got!r}")
+
+
+expect_find_workstreams_from_subfolder()
+
+
+def expect_workstreams_list(name, ws_text, bad_line=None):
+    RAN.append(name)
+    with tempfile.TemporaryDirectory() as root:
+        demo_dir = os.path.join(root, "briefs", "demo")
+        os.makedirs(demo_dir)
+        with open(os.path.join(root, "briefs", "WORKSTREAMS"), "w") as f:
+            f.write(ws_text)
+        brief_path = os.path.join(demo_dir, "brief.md")
+        with open(brief_path, "w") as f:
+            f.write(GOOD)
+        proc = subprocess.run([sys.executable, CHECK, brief_path],
+                              capture_output=True, text=True)
+    if bad_line is None:
+        if proc.returncode != 0:
+            FAILS.append(f"{name}: wanted exit 0, got {proc.returncode}")
+        return
+    reasons = []
+    if proc.returncode != 1:
+        reasons.append(f"wanted exit 1, got {proc.returncode}")
+    if not any(q in proc.stdout for q in (repr(bad_line), f'"{bad_line}"', f"`{bad_line}`")):
+        reasons.append(f"wanted output to name {bad_line!r}")
+    if not re.search(r"remove\b.*(?:spaces?|whitespace)", proc.stdout, re.I):
+        reasons.append("wanted output to say to remove the spaces")
+    if reasons:
+        FAILS.append(f"{name}: {'; '.join(reasons)}")
+
+
+expect_workstreams_list("WORKSTREAMS blank line with exact name passes", "\ndemo\n\n")
+expect_workstreams_list("WORKSTREAMS padded name fails", " demo \n", bad_line=" demo ")
+expect_workstreams_list("WORKSTREAMS trailing space fails", "demo \n", bad_line="demo ")
+expect_workstreams_list("WORKSTREAMS tab fails", "\tdemo\n", bad_line="\tdemo")
+
+
+def expect_workstreams_bytes(name, ws_bytes, workstream="demo", want_listed_fail=False, want_ws_detail=None, folder=None):
+    RAN.append(name)
+    text = GOOD if workstream == "demo" else swap("- Workstream: demo", f"- Workstream: {workstream}")
+    root = tempfile.mkdtemp()
+    try:
+        ws_dir = os.path.join(root, "briefs", folder or workstream)
+        os.makedirs(ws_dir)
+        with open(os.path.join(root, "briefs", "WORKSTREAMS"), "wb") as f:
+            f.write(ws_bytes)
+        brief_path = os.path.join(ws_dir, "brief.md")
+        with open(brief_path, "w") as f:
+            f.write(text)
+        res = dict(check(text, brief_path))
+    finally:
+        shutil.rmtree(root)
+    reasons = []
+    if want_ws_detail is not None:
+        ws_fails = res.get(WS_SPACE) or []
+        if not any(want_ws_detail in d for d in ws_fails):
+            reasons.append(f"wanted {WS_SPACE!r} to fail with {want_ws_detail!r}, got {res.get(WS_SPACE)!r}")
+    else:
+        if res.get(WS_SPACE) != []:
+            reasons.append(f"wanted {WS_SPACE!r} to pass, got {res.get(WS_SPACE)!r}")
+    if want_listed_fail:
+        if not res.get(WS_LISTED):
+            reasons.append(f"wanted {WS_LISTED!r} to fail, got {res.get(WS_LISTED)!r}")
+    elif want_ws_detail is None:
+        if res.get(WS_LISTED) != []:
+            reasons.append(f"wanted {WS_LISTED!r} to pass, got {res.get(WS_LISTED)!r}")
+    if reasons:
+        FAILS.append(f"{name}: {'; '.join(reasons)}")
+
+
+expect_workstreams_bytes(
+    "WORKSTREAMS read: BOM before the first name",
+    b"\xef\xbb\xbfdemo\nother\n",
 )
-expect("item after a fence still counts", after, set())
-stolen = MIN.replace(
-    "- Goal: Find 10 listings.\n",
-    "- Goal: Find 10 listings.\n````\n- Goal: stolen\n```\nstill inside\n````\n",
+expect_workstreams_bytes(
+    "WORKSTREAMS read: vertical tab at line end",
+    b"demo\x0b\n",
+    want_ws_detail="has leading or trailing whitespace; remove the spaces",
 )
-RAN.append("inner fence does not close a longer fence")
-slots, _, counts, _ = parse(stolen)
-if slots.get("Goal") != ["Find 10 listings."] or counts.get("Goal") != 1:
-    FAILS.append(f"inner fence does not close a longer fence: {slots.get('Goal')} x{counts.get('Goal')}")
-
-RAN.append("dotless i label fails without a traceback")
-dotless = GOOD.replace("- Verification:", "- Ver\u0131fication:")
-path = os.path.join(tempfile.mkdtemp(), "brief.md")
-with open(path, "w") as handle:
-    handle.write(dotless)
-script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "check_brief.py")
-ran = subprocess.run([sys.executable, script, path], capture_output=True, text=True)
-if ran.returncode != 1 or "Traceback" in ran.stderr or "Traceback" in ran.stdout or "Verification" not in ran.stdout:
-    FAILS.append(f"dotless i label fails without a traceback: exit {ran.returncode}\n{ran.stdout}\n{ran.stderr}")
-
-def slot(label, block, text=MIN):
-    """MIN with one slot (and its sub-items) replaced by block."""
-    lines, out, skip = text.splitlines(), [], False
-    for line in lines:
-        if line.startswith(f"- {label}:"):
-            out.append(block)
-            skip = True
-            continue
-        if skip and line.startswith("  "):
-            continue
-        skip = False
-        out.append(line)
-    assert any(line.startswith(f"- {label}:") for line in lines), label
-    return "\n".join(out) + "\n"
-
-
-# Round 3, R3-A: placeholders that used to pass. All FAIL now.
-for v in ("To be determined.", "To be decided.", "To be confirmed.", "Pending.", "TBA", "FIXME", "XXX", "TODO: fill in",
-          "Fill in later.", "See below.", "See above.", "Same as above.", "<goal>.", "[insert goal]", "{goal}", "${goal}",
-          "tbd/tbc", "<what the person decides, or unknown: <question>?>"):
-    expect_outcome(f"R3-A Goal {v} fails", slot("Goal", f"- Goal: {v}"), "fail")
-expect_outcome("R3-A write first: TBD fails", slot("Tools", "- Tools: write first: TBD"), "fail")
-expect_outcome("R3-A none: to be determined fails", slot("Tools", "- Tools: none: to be determined"), "fail")
-expect_outcome("R3-A unfilled Evals template fails",
-               slot("Evals", "- Evals:\n  - Pass: <one case that meets Done>\n  - Fail: <one case that does not>"), "fail")
-expect_outcome("R3-A Evals To be determined / Pending fails",
-               slot("Evals", "- Evals:\n  - Pass: To be determined.\n  - Fail: Pending."), "fail")
-expect_outcome("R3-A investigate: <question> fails", slot("Done", "- Done:\n  - 3 bed.\n  - investigate: <question>"), "fail")
-# A hole inside a longer value asks rather than fails (round 4).
-expect_outcome("a template hole beside real text asks", slot("Output", "- Output: 10 rows, sorted by <field>."), "ask")
-expect_outcome("a hole in an optional slot fails", MIN + "- Parking lot: <tangents, not acted on>\n", "fail")
-# Deliberately left out: a placeholder in another language is not on the list. The read-back catches it.
-expect_outcome("R3-A Por determinar passes (not on the list, by design)", slot("Goal", "- Goal: Por determinar."), "pass")
-
-SKILL_MD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "SKILL.md")
-with open(SKILL_MD) as handle:
-    template = handle.read().split("```\n# Brief: <short title>\n", 1)[1].split("```", 1)[0]
-RAN.append("SKILL.md template pasted unfilled fails every required slot, the holes and Kind")
-got = failed("# Brief: t\n" + template)
-want = {PLACE, "no template hole", "Kind is one kind", "Run mode is one mode"}
-if not want <= got:
-    FAILS.append(f"SKILL.md template: wanted {sorted(want)} within {sorted(got)}")
-msgs = [m for _, fs in check("# Brief: t\n" + template) for m in fs]
-for s in REQUIRED:
-    RAN.append(f"SKILL.md template names {s} as a placeholder")
-    if f"slot {s} is only a placeholder" not in msgs:
-        FAILS.append(f"SKILL.md template names {s} as a placeholder: {msgs}")
-expect("Kind with a real kind", MIN + "- Kind: build\n", set())
-
-# Round 3, R3-B and R3-C: real values. All PASS.
-for v in ("上线第二版。", "Запустить вторую версию.", "Νέα έκδοση.", "新しい版を出す。", "Ship v2.", "Make v2.",
-          "Make it faster.", "Check the logs.", "Lancer la version deux."):
-    expect_outcome(f"real Goal {v} passes", slot("Goal", f"- Goal: {v}"), "pass")
-for v in ("`make`", "git", "gRPC", "C#", ".env", "k8s"):
-    expect_outcome(f"real Tools {v} passes", slot("Tools", f"- Tools: {v}"), "pass")
-for label, block in (("Verification", "- Verification: `make check`"), ("Constraints", "- Constraints: Under $500."),
-                     ("Constraints", "- Constraints: $500"), ("Done", "- Done: #123"), ("Output", "- Output: 24"),
-                     ("Output", "- Output: 24 cards"), ("Constraints", "- Constraints: p95 < 200ms"),
-                     ("Verification", "- Verification: `curl localhost/items/{id}` returns 200."),
-                     ("Done", "- Done: proof is <https://example.com/listing/1>."),
-                     ("Done", "- Done: a < b and c > d for every row.")):
-    expect_outcome(f"real {label} {block[len(label) + 4:]} passes", slot(label, block), "pass")
-expect_outcome("bare status codes are real cases", slot("Evals", "- Evals:\n  - Pass: 200\n  - Fail: 404"), "pass")
-expect_outcome("a colon label and a phrase in one item",
-               slot("Evals", "- Evals: Pass: a complete listing. A listing without a price should fail."), "pass")
-expect_outcome("Evals unknown passes when Questions holds it, whatever its wording",
-               slot("Evals", "- Evals:\n  - unknown: Which cases prove it works?") + "\n## Questions\n\n1. Which cases prove it works?\n",
-               "pass")
-expect("Evals unknown with no Questions block fails", slot("Evals", "- Evals:\n  - unknown: Which cases prove it works?"), {QS})
-expect_outcome("a bare number is not an Evals case, so it asks", slot("Evals", "- Evals: 123"), "ask")
-
-# Needs-human: suspicious but not on the list. exit 2, one ASK line each.
-for label, block in (("Goal", "- Goal: maybe"), ("Goal", "- Goal: It depends."), ("Goal", "- Goal: We'll see."),
-                     ("Goal", "- Goal: not sure"), ("Output", "- Output: ok"), ("Output", "- Output: x"),
-                     ("Output", "- Output: →"), ("Done", "- Done: --> <--"), ("Goal", "- Goal: 版")):
-    expect_outcome(f"needs-human {block}", slot(label, block), "ask")
-expect_outcome("one-letter Evals cases ask", slot("Evals", "- Evals:\n  - Pass: x\n  - Fail: y"), "ask")
-# A pronoun before 'should pass' is a single short token, so it asks rather than fails (round 2 had it FAIL).
-expect_outcome("It should pass or should fail, TBD asks", slot("Evals", "- Evals: It should pass or should fail, TBD."), "ask")
-expect_outcome("a hedge in an optional slot does not ask", MIN + "- Parking lot: maybe\n", "pass")
-expect_outcome("FAIL wins over ASK", slot("Goal", "- Goal: TBD", slot("Output", "- Output: ok")), "fail")
-
-RAN.append("classify API")
-for value, want in (("TBD", "fail"), ("", "fail"), ("<goal>", "fail"), ("maybe", "ask"), ("ok", "ask"),
-                    ("24", "pass"), ("$500", "pass"), ("`make`", "pass"), ("Por determinar", "pass")):
-    if classify(value) != want:
-        FAILS.append(f"classify({value!r}) = {classify(value)!r}, wanted {want!r}")
-
-confirmed = slot("Output", "- Output: ok") + "\n## Confirmed\n\n- Output: ok\n"
-expect_outcome("a recorded confirmation turns ASK into PASS", confirmed, "pass")
-expect("the Confirmed block does not repeat the slot", confirmed, set())
-expect_outcome("a confirmation of another value still asks",
-               slot("Output", "- Output: ok") + "\n## Confirmed\n\n- Output: fine\n", "ask")
-# Under any other heading the line is a second Output slot, so it fails as a repeat instead of confirming.
-expect_outcome("only a heading named Confirmed confirms",
-               slot("Output", "- Output: ok") + "\n## Confirmed assumptions\n\n- Output: ok\n", "fail")
-expect_outcome("extra spaces inside a listed phrase still fail", slot("Goal", "- Goal: to  be determined"), "fail")
-expect_outcome("a code span in an Evals case is not a hole",
-               slot("Evals", "- Evals: Pass: `<input>` is read. Fail: missing input."), "pass")
-expect_outcome("a confirmation does not lift a FAIL", slot("Goal", "- Goal: TBD") + "\n## Confirmed\n\n- Goal: TBD\n", "fail")
-expect_outcome("a confirmed Evals case passes",
-               slot("Evals", "- Evals:\n  - Pass: x\n  - Fail: y") + "\n## Confirmed\n\n- Evals: x\n- Evals: y\n", "pass")
-
-
-# Round 4: every line of round4/repro/run.sh, with its target outcome.
-GOOD_MD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cases", "apartment-search", "runs", "run-1", "brief.md")
-with open(GOOD_MD) as handle:
-    APT = handle.read()
-expect_outcome("R4 base apartment brief passes", APT, "pass")
-# X1: one on-list placeholder among real items fails, per item.
-for label, block in (("Done", "- Done:\n  - Ten listings with a link each.\n  - TBD"),
-                     ("Verification", "- Verification:\n  - Every claim names its listing link.\n  - N/A"),
-                     ("Evals", "- Evals:\n  - Pass: TBD\n  - Pass: one listing has a photo.\n  - Fail: one listing has no photo.")):
-    expect_outcome(f"R4 X1 {label} with one TBD item fails", slot(label, block, APT), "fail")
-# X2: on-list variants fail once core() normalizes them; a placeholder with only a hedge beside it fails.
-for v in ("N.A.", "n.a.", "to-be-determined", "TO_BE_DETERMINED", "fill-in", "To be *determined*.", "maybe tbd",
-          "T.B.D.", "later, maybe", "ＴＢＤ", "“write first: TBD”"):
-    expect_outcome(f"R4 X2 Output {v} fails", slot("Output", f"- Output: {v}", APT), "fail")
-# X3: hedge-only values ask.
-for v in ("We will *see*.", "not sure yet", "unclear", "maybe, maybe not", "write first: depends", "idk tbh", "depending"):
-    expect_outcome(f"R4 X3 Output {v} asks", slot("Output", f"- Output: {v}", APT), "ask")
-# X4: real values with a hole-like part ask or pass, never fail.
-for v in ("Rows as JSON {link, price}, one per listing.", "A Vec<String> of listing links.", "Write under ${HOME}/out.",
-          "p95<target and p99>budget", "Call <tel:+15551234567> for help.", "Press <Enter> to submit.",
-          "Mail <user@example.com> the list.", "A `` `<col>` `` span and nothing else."):
-    RAN.append(f"R4 X4 Output {v} never fails")
-    if outcome(slot("Output", f"- Output: {v}", APT)) == "fail":
-        FAILS.append(f"R4 X4 Output {v} never fails: {[f for _, fs in check(slot('Output', f'- Output: {v}', APT)) for f in fs]}")
-expect_outcome("R4 X4 autolink passes", slot("Output", "- Output: Call <tel:+15551234567> for help.", APT), "pass")
-# X5: whole-value holes still fail; a hole inside a file name asks.
-for v in ("<goal>.", "[insert goal]", "{goal}", "< output >", "{{ }}", "Ten rows. [insert the cap]",
-          "<what comes back, how many, which fields, and how the person sees it>"):
-    expect_outcome(f"R4 X5 Output {v} fails", slot("Output", f"- Output: {v}", APT), "fail")
-expect_outcome("R4 X5 One file named <name>.csv. asks", slot("Output", "- Output: One file named <name>.csv.", APT), "ask")
-expect_outcome("R4 a SKILL.md template line fails", slot("Plan first", "- Plan first: yes: <what the plan shows first> | none needed", APT), "fail")
-# X6: Evals.
-expect_outcome("R4 X6 a code literal pass: is not a label",
-               slot("Evals", "- Evals:\n  - A log containing `pass:` should pass.\n  - A missing log should fail.", APT), "pass")
-RAN.append("R4 X6 Pass case: labels pass or ask")
-if outcome(slot("Evals", "- Evals:\n  - Pass case: one listing has a photo.\n  - Fail case: one listing has no photo.", APT)) == "fail":
-    FAILS.append("R4 X6 Pass case: labels pass or ask: got fail")
-expect_outcome("R4 X6 a Fail item that says should pass has no pass case",
-               slot("Evals", "- Evals:\n  - Fail: a listing that should pass the price rule but has no photo is dropped.", APT), "ask")
-expect_outcome("R4 X6 Pass: ok; Fail: depends asks", slot("Evals", "- Evals:\n  - Pass: ok; Fail: depends", APT), "ask")
-RAN.append("R4 X6 one ASK per case body")
-if asks(slot("Evals", "- Evals:\n  - Pass: ok; Fail: depends", APT)) != [("Evals", "ok"), ("Evals", "depends")]:
-    got = asks(slot("Evals", "- Evals:\n  - Pass: ok; Fail: depends", APT))
-    FAILS.append(f"R4 X6 one ASK per case body: {got}")
-whole = slot("Evals", "- Evals:\n  - Pass: ok; Fail: depends", APT) + "\n## Confirmed\n\n- Evals: Pass: ok; Fail: depends\n"
-expect_outcome("R4 S6 a whole-line confirmation does not lift the case bodies", whole, "ask")
-# X7: other checks.
-expect_outcome("R4 X7 Unknown at the start of plain text passes", slot("Output", "- Output: Unknown column names listed in a CSV.", APT), "pass")
-expect_outcome("R4 X7 a digit is a visible signal", slot("Output", "- Output: 24 is valid", APT), "pass")
-expect_outcome("R4 X7 Taste: TBD fails", slot("Taste", "- Taste: TBD", APT), "fail")
-expect("R4 unknown alone is still a marker", swap("- unknown: Tour or apply?", "- unknown"), {UNK})
-# Nits.
-expect_outcome("R4 only the exact ## Confirmed heading confirms", slot("Output", "- Output: ok") + "\n# Confirmed\n\n- Output: ok\n", "fail")
-RAN.append("R4 ASK shows the value as written")
-if asks(slot("Output", "- Output: ->")) != [("Output", "->")] or asks(slot("Output", "- Output: ‘maybe’")) != [("Output", "‘maybe’")]:
-    FAILS.append(f"R4 ASK shows the value as written: {asks(slot('Output', '- Output: ->'))}")
-for v in ("?", "???", "-", "—", "..."):
-    expect_outcome(f"R4 punctuation only {v} fails", slot("Output", f"- Output: {v}"), "fail")
-for v in ("→", "\U0001F680"):
-    expect_outcome(f"R4 symbols only {v} asks", slot("Output", f"- Output: {v}"), "ask")
-RAN.append("R4 classify API")
-for value, want in (("N.A.", "fail"), ("maybe tbd", "fail"), ("not sure yet", "ask"), ("${goal}", "fail"),
-                    ("Vec<String>", "ask"), ("`Vec<String>`", "pass"), ("p95 < 200ms", "pass")):
-    if classify(value) != want:
-        FAILS.append(f"classify({value!r}) = {classify(value)!r}, wanted {want!r}")
-
-# Round 4 fix review (codex): each repro, with its target outcome.
-expect_outcome("R4 review Not pending. asks, not fails", slot("Done", "- Done: Not pending."), "ask")
-expect_outcome("R4 review a regex quantifier {2,4} passes", slot("Done", "- Done: {2,4}"), "pass")
-expect_outcome("R4 review [insert] before the first Evals label fails",
-               slot("Evals", "- Evals: [insert evals] Pass: keep a row. Fail: drop a row."), "fail")
-expect_outcome("R4 review a Fail item with an inline should pass; asks",
-               slot("Evals", "- Evals: Fail: drop a broken row. Valid rows should pass; record the count."), "ask")
-expect_outcome("R4 review real text before the first Evals label passes",
-               slot("Evals", "- Evals: Happy path. Pass: keep a row. Fail: drop a row."), "pass")
-RAN.append("R4 review ASK keeps a trailing comma on a whole item")
-if asks(slot("Done", "- Done: We’ll see,")) != [("Done", "We’ll see,")]:
-    FAILS.append(f"R4 review ASK keeps a trailing comma: {asks(slot('Done', '- Done: We’ll see,'))}")
-
-
-def run_cli(text):
-    path = os.path.join(tempfile.mkdtemp(), "brief.md")
-    with open(path, "w") as handle:
-        handle.write(text)
-    return subprocess.run([sys.executable, script, path], capture_output=True, text=True)
-
-
-for name, text, code, last in (("PASS exits 0", MIN, 0, "PASS brief:"),
-                               ("FAIL exits 1", slot("Goal", "- Goal: TBD"), 1, "FAIL brief:"),
-                               ("ASK exits 2", slot("Output", "- Output: ok"), 2, "ASK brief:"),
-                               ("FAIL and ASK exits 1", slot("Goal", "- Goal: TBD", slot("Output", "- Output: ok")), 1, "FAIL brief:"),
-                               ("confirmed ASK exits 0", confirmed, 0, "PASS brief:")):
-    RAN.append(f"cli {name}")
-    ran = run_cli(text)
-    if ran.returncode != code or not ran.stdout.strip().splitlines()[-1].startswith(last):
-        FAILS.append(f"cli {name}: exit {ran.returncode}\n{ran.stdout}")
-RAN.append("cli ASK line format")
-ran = run_cli(slot("Output", "- Output: ok", slot("Evals", "- Evals:\n  - Pass: x\n  - Fail: drop a row.")))
-ask_lines = [line for line in ran.stdout.splitlines() if line.startswith("ASK:")]
-if ask_lines != ["ASK: Output: Is 'ok' a real answer for Output?", "ASK: Evals: Is 'x' a real answer for Evals?"]:
-    FAILS.append(f"cli ASK line format: {ask_lines}\n{ran.stdout}")
-RAN.append("cli FAIL lines and ASK lines are distinct")
-ran = run_cli(slot("Goal", "- Goal: TBD", slot("Output", "- Output: ok")))
-if "FAIL no placeholder" not in ran.stdout or "ASK: Output:" not in ran.stdout:
-    FAILS.append(f"cli FAIL lines and ASK lines are distinct:\n{ran.stdout}")
-
-
-for name, args, data in (("missing file", ["/no/such/brief.md"], None), ("directory", [tempfile.mkdtemp()], None),
-                         ("non-UTF-8 file", None, b"- Goal: \xff\xfe\n")):
-    RAN.append(f"cli usage error: {name} exits 3 with one line")
-    if data is not None:
-        args = [os.path.join(tempfile.mkdtemp(), "brief.md")]
-        with open(args[0], "wb") as handle:
-            handle.write(data)
-    ran = subprocess.run([sys.executable, script, *args], capture_output=True, text=True)
-    lines = (ran.stdout + ran.stderr).strip().splitlines()
-    if ran.returncode != 3 or len(lines) != 1 or "Traceback" in ran.stderr:
-        FAILS.append(f"cli usage error {name}: exit {ran.returncode}\n{ran.stdout}{ran.stderr}")
-RAN.append("cli hole ASK line format")
-ran = run_cli(slot("Output", "- Output: Press <Enter> to submit."))
-if "ASK: Output: Is 'Press <Enter> to submit.' a real answer for Output, or a hole to fill?" not in ran.stdout.splitlines():
-    FAILS.append(f"cli hole ASK line format:\n{ran.stdout}")
-RAN.append("cli Evals case ASK line format")
-ran = run_cli(slot("Evals", "- Evals: Pass: keep a row."))
-if "ASK: Evals: Is there a pass case and a fail case here?" not in ran.stdout.splitlines() or ran.returncode != 2:
-    FAILS.append(f"cli Evals case ASK line format:\n{ran.stdout}")
-
-
-# A should pass or should fail phrase with a blank body is not a case, so a leading phrase adds no empty case.
-LEAD = "Should fail if the email is missing. A signed form should pass, a blank form should fail."
-RAN.append("a leading phrase with nothing before it is not a case")
-if [(kind, body.strip(" ,.")) for kind, body in eval_cases(LEAD)] != [
-        ("pass", "if the email is missing. A signed form"), ("fail", "a blank form")]:
-    FAILS.append(f"a leading phrase with nothing before it is not a case: {eval_cases(LEAD)}")
-expect_outcome("a leading phrase beside a pass and a fail case passes", slot("Evals", f"- Evals: {LEAD}"), "pass")
-expect_outcome("a leading should pass is no pass case; asks, not fails",
-               slot("Evals", "- Evals: Should pass if the form is signed. A blank form should fail."), "ask")
-RAN.append("cli a leading should fail phrase exits 0")
-ran = run_cli(slot("Evals", f"- Evals: {LEAD}"))
-if ran.returncode != 0 or "Evals: '' is a placeholder" in ran.stdout:
-    FAILS.append(f"cli a leading should fail phrase: exit {ran.returncode}\n{ran.stdout}")
-
-
-# An unknown top-level slot, such as a Sub-goals list, is a failure and not silently skipped.
-UNKNOWN_SLOT = "no unknown slot"
-expect("a Sub-goals slot fails", swap("- Done: 3 bed. Proof is the listing.\n",
-       "- Done: 3 bed. Proof is the listing.\n- Sub-goals:\n  - Pick\n  - Create\n", MIN), {UNKNOWN_SLOT})
-expect("a misspelled slot label fails", MIN.replace("- Goal:", "- Goals:"), {PRESENT, UNKNOWN_SLOT})
-expect("an unknown slot after the last slot fails", MIN + "- Must-haves: tests\n", {UNKNOWN_SLOT})
-expect("a repeated unknown slot fails once for each line", MIN + "- Extra: a\n- Extra: b\n", {UNKNOWN_SLOT, REPEAT})
-for label, line in (("bold", "- **Sub-goals**: x\n"), ("bold with the colon inside", "- **Sub-goals:** x\n"),
-                    ("a dot", "- Sub.goals: x\n"), ("a leading digit", "- 2nd goal: x\n"),
-                    ("a non-ASCII label", "- Подцели: x\n"), ("several words", "- Note to self: x\n")):
-    expect(f"an unknown slot with {label} in its label fails", MIN + line, {UNKNOWN_SLOT})
-for label, line in (("an apostrophe", "- Won't do: skip the PDF export.\n"), ("an ampersand", "- Agents & roles: one agent\n"),
-                    ("a question mark", "- Done?: yes\n"), ("a non-breaking hyphen", "- Non\u2011goals: no PDF.\n"),
-                    ("five words", "- What the person will decide: which export to keep.\n"),
-                    ("an em dash", "- Out of scope \u2014 later: PDF\n"), ("a space before the colon", "- Sub-goals : x\n"),
-                    ("a full-width colon", "- Sub-goals\uff1a x\n"), ("no space after the colon", "- Sub-goals:No space.\n"),
-                    ("a star bullet", "* Note: x\n"), ("a plus bullet", "+ Note: x\n"), ("a tab after the bullet", "-\tNote: x\n")):
-    expect(f"an unknown slot with {label} fails", MIN + line, {UNKNOWN_SLOT})
-expect("a top-level bullet in Done with a colon is an unknown slot", swap("- Done: 3 bed. Proof is the listing.\n",
-       "- Done:\n- 3 bed. Proof: the listing.\n", MIN), {EMPTY, UNKNOWN_SLOT})
-for label, line in (("a star bullet", "* Goal: TBD\n"), ("a plus bullet", "+ Goal: TBD\n"),
-                    ("a space before the colon", "- Goal : TBD\n"), ("a full-width colon", "- Goal\uff1aTBD\n")):
-    broken = MIN.replace("- Goal: Find 10 listings.\n", line)
-    expect(f"a required slot written with {label} still fails", broken, {PRESENT, UNKNOWN_SLOT})
-expect("a time is not a slot", MIN + "- Call at 10:30 about the spec\n", set())
-expect("a URL with a colon is not a slot", MIN + "- see https://example.com/spec for details\n", set())
-ran = run_cli(MIN + "- Won't do: x\n")
-RAN.append("the unknown slot message says to indent")
-if "Indent" not in ran.stdout:
-    FAILS.append(f"the unknown slot message says to indent:\n{ran.stdout}")
-expect("an unknown slot with a bracketed note fails", MIN + "- Extra (a note): a\n", {UNKNOWN_SLOT})
-expect("indented sub-items with a colon are not slots", swap("  - Pass: keep a 3 bed listing.\n",
-       "  - Pass: keep a 3 bed listing.\n  - Note: it needs a photo.\n", MIN), set())
-expect("a link bullet is not a slot", MIN + "- https://example.com/spec\n", set())
-expect("a bullet with no colon is not a slot", MIN + "- see the spec\n", set())
-expect("an unknown slot inside a code fence is ignored", MIN + "```\n- Sub-goals: x\n```\n", set())
-expect("an unknown slot in the Questions block is ignored", MIN + "\n## Questions\n\n- Sub-goals: x\n", set())
-expect("an optional slot with a bracketed note still passes", MIN + "- Taste (flag, don't filter): bold. Signal is the photo.\n", set())
-ran = run_cli(MIN + "- Sub-goals:\n  - Pick\n")
-RAN.append("cli names the unknown slot and exits 1")
-if ran.returncode != 1 or "unknown slot: Sub-goals" not in ran.stdout:
-    FAILS.append(f"cli names the unknown slot and exits 1: exit {ran.returncode}\n{ran.stdout}")
-
-
-FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
-with open(os.path.join(FIXTURES, "parallel-bad-shared-note.md")) as handle:
-    PARALLEL_BAD_SHARED = handle.read()
-with open(os.path.join(FIXTURES, "parallel-bad-reset-only.md")) as handle:
-    PARALLEL_BAD_RESET = handle.read()
-with open(os.path.join(FIXTURES, "parallel-good-seeded-note.md")) as handle:
-    PARALLEL_GOOD_SEEDED = handle.read()
-
-SHARED_REC = "parallel-shared-record"
-expect("parallel bad shared note", PARALLEL_BAD_SHARED, {SHARED_REC})
-expect("parallel bad reset only", PARALLEL_BAD_RESET, {SHARED_REC})
-expect("parallel good seeded note", PARALLEL_GOOD_SEEDED, set())
-parallel_evals_only = slot(
-    "Verification",
-    "- Verification: Every claim names its run or says guess.",
-    slot(
-        "Evals",
-        "- Evals:\n  - Pass: a journey adds a comment to the `demo` note and sees the timestamp.\n  - Fail: a comment has no timestamp.",
-        PARALLEL_BAD_SHARED,
-    ),
+expect_workstreams_bytes(
+    "WORKSTREAMS read: vertical tab inside a line",
+    b"demo\x0bghost\n",
+    workstream="ghost",
+    want_listed_fail=True,
 )
-expect("parallel evals only", parallel_evals_only, {SHARED_REC})
-parallel_verification_only = slot(
-    "Evals",
-    "- Evals:\n  - Pass: a timestamp appears below the text.\n  - Fail: no timestamp appears.",
-    PARALLEL_BAD_SHARED,
+expect_workstreams_bytes(
+    "WORKSTREAMS read: carriage return inside a line",
+    b"demo\rghost\n",
+    workstream="ghost",
+    want_listed_fail=True,
 )
-expect("parallel verification only", parallel_verification_only, {SHARED_REC})
-expect("parallel no mark", swap("- Run mode: parallel\n", "- Run mode: one-at-a-time\n", PARALLEL_BAD_SHARED), set())
-RAN.append("cli parallel bad shared note exits 1")
-ran = run_cli(PARALLEL_BAD_SHARED)
-if ran.returncode != 1 or "FAIL parallel-shared-record" not in ran.stdout:
-    FAILS.append(f"cli parallel bad shared note exits 1: exit {ran.returncode}\n{ran.stdout}")
-RAN.append("cli parallel good seeded note exits 0")
-ran = run_cli(PARALLEL_GOOD_SEEDED)
-if (ran.returncode != 0 or "PASS parallel-shared-record" not in ran.stdout
-        or any(line.startswith("FAIL") for line in ran.stdout.splitlines())):
-    FAILS.append(f"cli parallel good seeded note exits 0: exit {ran.returncode}\n{ran.stdout}")
+expect_workstreams_bytes(
+    "WORKSTREAMS CRLF list with a blank line",
+    b"other\r\n\r\ndemo\r\n",
+)
+expect_workstreams_bytes(
+    "WORKSTREAMS comment: trailing space on comment line passes",
+    b"# owners: team a \ndemo\n",
+)
+expect_workstreams_bytes(
+    "WORKSTREAMS comment: hash-prefixed name does not list demo",
+    b"#demo\n",
+    want_listed_fail=True,
+)
+expect_workstreams_bytes(
+    "WORKSTREAMS comment: indented hash line fails whitespace check",
+    b"  # note\ndemo\n",
+    want_ws_detail=f"{'  # note'!r} has leading or trailing whitespace; remove the spaces",
+)
+expect_workstreams_bytes(
+    "WORKSTREAMS comment: inline hash is not a comment",
+    b"demo # note\n",
+    want_listed_fail=True,
+)
+expect_workstreams_bytes(
+    "WORKSTREAMS comment: hash-prefixed workstream name is not listed",
+    b"# demo\ndemo\n",
+    workstream="# demo",
+    folder="demo",
+    want_listed_fail=True,
+)
 
 
-def parallel_case(sentence, text=PARALLEL_GOOD_SEEDED):
-    return swap(
-        "A journey adds a comment to that copy and checks the timestamp, then cleanup removes it.",
-        sentence,
-        swap("write first: seed a fresh copy of the demo note for this build", "write first: none.", text),
-    )
+def ui_brief(kind="ui", design_facts=None):
+    block = f"- Kind: {kind}\n"
+    if design_facts is not None:
+        block += f"- Design facts:{design_facts}\n"
+    return swap("- Kind: search/decide\n", block)
 
 
-expect("parallel held-out orders app",
-       parallel_case("A journey edits order 1042 and checks the refund total.").replace("notes app", "orders app").replace(" note ", " order "),
-       {SHARED_REC})
-expect("parallel actor is not a record", parallel_case("The user adds `hello` to the cart and checks the total."), set())
-expect("parallel page number is not a record", parallel_case("The journey updates the filter, then opens page 2."), set())
-expect("parallel read only record passes", parallel_case("A journey reads the `demo` note and checks the title."), set())
-expect("parallel how never in parallel is not read",
-       swap("how: one agent per build", "how: never in parallel", PARALLEL_BAD_SHARED), {SHARED_REC})
-expect("parallel how never run in parallel is not read",
-       swap("how: one agent per build", "how: never run in parallel", PARALLEL_BAD_SHARED), {SHARED_REC})
-expect("parallel reads comments is not a write",
-       parallel_case("A journey reads the comments on the `demo` note and checks the title."), set())
+expect("Kind ui without Design facts fails", ui_brief(), {DESIGN_FACTS})
+expect("padded uppercase Kind UI without Design facts fails", ui_brief(kind="  UI "), {DESIGN_FACTS})
+expect("Kind ui with blank Design facts fails", ui_brief(design_facts=""), {EMPTY, DESIGN_FACTS})
+expect("Kind ui with spaces-only Design facts fails", ui_brief(design_facts="   "), {EMPTY, DESIGN_FACTS})
+expect_statuses(
+    "Kind ui with nonexistent Design facts skips existence without path",
+    ui_brief(design_facts=" no/such/file.md"),
+    {DESIGN_FACTS: "PASS", DESIGN_FACTS_EXISTS: "SKIP"},
+)
+expect_statuses(
+    "padded uppercase Kind UI with Design facts skips existence without path",
+    ui_brief(kind="  UI ", design_facts=" no/such/file.md"),
+    {DESIGN_FACTS: "PASS", DESIGN_FACTS_EXISTS: "SKIP"},
+)
+expect_statuses(
+    "Kind ui without Design facts skips existence without path",
+    ui_brief(),
+    {DESIGN_FACTS: "FAIL", DESIGN_FACTS_EXISTS: "SKIP"},
+)
+expect_statuses(
+    "padded uppercase Kind UI without Design facts skips existence without path",
+    ui_brief(kind="  UI "),
+    {DESIGN_FACTS: "FAIL", DESIGN_FACTS_EXISTS: "SKIP"},
+)
+expect_statuses(
+    "Kind ui with blank Design facts skips existence without path",
+    ui_brief(design_facts=""),
+    {DESIGN_FACTS: "FAIL", DESIGN_FACTS_EXISTS: "SKIP"},
+)
+expect_statuses(
+    "Kind ui with spaces-only Design facts skips existence without path",
+    ui_brief(design_facts="   "),
+    {DESIGN_FACTS: "FAIL", DESIGN_FACTS_EXISTS: "SKIP"},
+)
 
 
-def without_run_mode(text):
-    return re.sub(r"- Run mode:[^\n]*\n", "", text)
+def expect_design_facts_paths():
+    orig_cwd = os.getcwd()
+    with tempfile.TemporaryDirectory() as root:
+        demo_dir = os.path.join(root, "briefs", "demo")
+        os.makedirs(demo_dir)
+        with open(os.path.join(root, "briefs", "WORKSTREAMS"), "w") as f:
+            f.write("demo\n")
+        brief_path = os.path.join(demo_dir, "brief.md")
+        with open(brief_path, "w") as f:
+            f.write(ui_brief(design_facts=" df.md"))
+        next_to_brief = os.path.join(demo_dir, "df.md")
+        with open(next_to_brief, "w") as f:
+            f.write("")
+
+        expect("Design facts file next to brief passes", ui_brief(design_facts=" df.md"), set(), path=brief_path)
+        expect_statuses(
+            "Design facts file next to brief passes presence and existence",
+            ui_brief(design_facts=" df.md"),
+            {DESIGN_FACTS: "PASS", DESIGN_FACTS_EXISTS: "PASS"},
+            path=brief_path,
+        )
+        expect("Design facts folder next to brief passes", ui_brief(design_facts=" ."), set(), path=brief_path)
+        expect_statuses(
+            "Design facts folder next to brief passes presence and existence",
+            ui_brief(design_facts=" ."),
+            {DESIGN_FACTS: "PASS", DESIGN_FACTS_EXISTS: "PASS"},
+            path=brief_path,
+        )
+
+        os.remove(next_to_brief)
+        expect("missing Design facts file fails with path", ui_brief(design_facts=" df.md"), {DESIGN_FACTS_EXISTS}, path=brief_path)
+        expect_statuses(
+            "missing Design facts file passes presence and fails existence",
+            ui_brief(design_facts=" df.md"),
+            {DESIGN_FACTS: "PASS", DESIGN_FACTS_EXISTS: "FAIL"},
+            path=brief_path,
+        )
+
+        at_root = os.path.join(root, "df.md")
+        with open(at_root, "w") as f:
+            f.write("")
+        try:
+            os.chdir(root)
+            expect("Design facts only in cwd fails", ui_brief(design_facts=" df.md"), {DESIGN_FACTS_EXISTS}, path=brief_path)
+            expect_statuses(
+                "Design facts only in cwd passes presence and fails existence",
+                ui_brief(design_facts=" df.md"),
+                {DESIGN_FACTS: "PASS", DESIGN_FACTS_EXISTS: "FAIL"},
+                path=brief_path,
+            )
+            expect("absolute Design facts path passes", ui_brief(design_facts=f" {at_root}"), set(), path=brief_path)
+            expect_statuses(
+                "absolute Design facts path passes presence and existence",
+                ui_brief(design_facts=f" {at_root}"),
+                {DESIGN_FACTS: "PASS", DESIGN_FACTS_EXISTS: "PASS"},
+                path=brief_path,
+            )
+        finally:
+            os.chdir(orig_cwd)
+
+        for label, kind_line in (("no Kind", ""), ("Kind design", "- Kind: design\n"), ("Kind build", "- Kind: build\n")):
+            base = swap("- Kind: search/decide\n", kind_line)
+            stray = swap("- Kind: search/decide\n", kind_line + "- Design facts: no/such/file.md\n")
+            expect(f"{label} without Design facts passes", base, set(), path=brief_path)
+            expect(f"{label} with stray Design facts passes", stray, set(), path=brief_path)
+            expect_statuses(
+                f"{label} without Design facts omits ui checks",
+                base,
+                {DESIGN_FACTS: None, DESIGN_FACTS_EXISTS: None},
+                path=brief_path,
+            )
+            expect_statuses(
+                f"{label} with stray Design facts omits ui checks",
+                stray,
+                {DESIGN_FACTS: None, DESIGN_FACTS_EXISTS: None},
+                path=brief_path,
+            )
 
 
-def with_run_mode(value, text):
-    text = without_run_mode(text)
-    return swap("- Goal:", f"- Run mode: {value}\n- Goal:", text)
+expect_design_facts_paths()
+
+def run_plan(plan):
+    return GOOD.replace("- Output:", plan + "\n- Output:")
 
 
-def without_parallel_how(text):
-    old = "how: in parallel, one agent per build"
-    return swap(old, "how: one agent per build", text) if old in text else text
+PARALLEL = "- Run mode: parallel\n- Parallel writes: "
+WRITES = "one | copy | release draft | draft A"
+GUARD = {"parallel-shared-record"}
+expect("explicit serial", run_plan("- Run mode: one-at-a-time"), set())
+expect("parallel readers", run_plan(PARALLEL + "read only"), set())
+expect("parallel distinct outputs", run_plan(PARALLEL + WRITES + "\n  - two | seed | release draft | draft B"), set())
+for bad in ("- Run mode: parallel", "- Run mode: todo: one-at-a-time", "- Run mode: Parallel",
+            "- Run mode: parallel\n  - one-at-a-time", "- Parallel writes: " + WRITES,
+            PARALLEL + "one | reset | release draft | draft B", PARALLEL + "one | copy | release draft | RELEASE Draft",
+            PARALLEL + WRITES + "\n  - two | copy | other | DRAFT   A",
+            PARALLEL + WRITES + "\n  - two | seed | draft A | draft B",
+            PARALLEL + "read only\n  - " + WRITES, PARALLEL + "one | copy | item | <target>"):
+    expect("unsafe plan " + bad, run_plan(bad), GUARD)
+for target in ("???", "n/a", "tbd.", "./portrait", "a/../portrait", "a//portrait", "/absolute", "a/*"):
+    expect("ambiguous output " + target, run_plan(PARALLEL + "one | copy | portrait | " + target), GUARD)
+expect("two named work copies", run_plan(PARALLEL + "eyes | copy | model.blend | work/eyes.blend"), set())
 
+for target in ("{target}", "todo: out", "work/tbd", "portrait/eyes", "work/out/sub", "work"):
+    shared = "one | copy | portrait | work/out\n  - two | copy | portrait | " + target
+    expect("overlap or marker " + target, run_plan(PARALLEL + shared), GUARD)
 
-RUN_MODE = "Run mode is one mode"
-expect("run mode missing", without_run_mode(MIN), {PRESENT, RUN_MODE})
-expect("run mode bad value", with_run_mode("sometimes", MIN), {RUN_MODE})
-expect("run mode parallel shared write",
-       with_run_mode("parallel", without_parallel_how(PARALLEL_BAD_SHARED)), {SHARED_REC})
-expect("run mode parallel with seed",
-       with_run_mode("parallel", without_parallel_how(PARALLEL_GOOD_SEEDED)), set())
-expect("run mode one-at-a-time shared write",
-       with_run_mode("one-at-a-time", without_parallel_how(PARALLEL_BAD_SHARED)), set())
-expect("run mode not guessed from never run in parallel",
-       without_run_mode(swap("how: one agent per build", "how: never run in parallel", PARALLEL_BAD_SHARED)),
-       {PRESENT, RUN_MODE})
-RAN.append("run mode missing names the allowed values")
-ran = run_cli(without_run_mode(MIN))
-if ran.returncode != 1 or "one-at-a-time" not in ran.stdout or "parallel" not in ran.stdout:
-    FAILS.append(f"run mode missing names the allowed values: exit {ran.returncode}\n{ran.stdout}")
-RAN.append("run mode bad value names the allowed values")
-ran = run_cli(with_run_mode("sometimes", MIN))
-if ran.returncode != 1 or "FAIL Run mode is one mode" not in ran.stdout or "sometimes" not in ran.stdout:
-    FAILS.append(f"run mode bad value names the allowed values: exit {ran.returncode}\n{ran.stdout}")
+expect("unrelated seed cannot mask undeclared writes",
+       run_plan("- Run mode: parallel").replace("The couple pays 2000.", "Edit note A. Seed order 1042."), GUARD)
+
 
 
 if __name__ == "__main__":

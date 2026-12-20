@@ -1,0 +1,25 @@
+# Brief: Build a reading-list CLI
+
+- Workstream: demo
+- Kind: build
+- Plan first: none needed
+- Goal: Build a small command-line tool that tracks books to read and marks them finished.
+- Decision: Merge the reading-list CLI or send it back for fixes.
+- Context: Books are stored in books.json with fields title, author, and status.
+- Must-haves:
+  - [m1] Adding a book writes a new entry to books.json.
+  - [m2] Listing books prints each saved title on its own line.
+  - [m3] Marking a book finished updates its status to done.
+- Taste: Short help text, flag don't filter. Signal is that --help fits in 20 lines.
+- Output: A CLI script and its test file in the project folder.
+- Verify:
+  - Each round:
+  - m1: `true`
+  - m2: `echo ok`
+  - Before merge:
+  - m3: `test -f check/fixtures/proof/briefs/demo/pass.md`
+- If stuck: Stop after 2 failed attempts and report the blocker.
+- Skills: none.
+- Parking lot: none.
+- Unknowns: none.
+- Signed-off: Pat, 2026-11-27, via fixture, sha256=e7e6e3327921c701b8a3b1c4bd855a1b182313ffa6818cb96d8b68deab967e8d

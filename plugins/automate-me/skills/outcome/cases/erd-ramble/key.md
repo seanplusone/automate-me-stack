@@ -16,10 +16,10 @@ Fact: Thursday
 
 Slot: Kind | build
 Slot: Goal | ERD
-Slot: Done | walker | owner | dog | booking | payment
+Slot: Must-haves | walker | owner | dog | booking | payment
 Slot: Output | diagram/mermaid | field
-Slot: Verification | guess
-Slot: Tools | Postgres
+Slot: Verify | guess
+Slot: Context | Postgres
 
 ## Gaps that must be asked, not guessed
 
