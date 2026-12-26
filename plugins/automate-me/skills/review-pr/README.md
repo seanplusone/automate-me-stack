@@ -4,7 +4,7 @@ Part of `automate-me`. Shared writing rules live in `../shared/writing-rules.md`
 
 Reviews one PR, or a set of linked PRs, and drafts short inline comments with a verdict per PR. Nothing is posted. The user reads the page, then says whether to post it as a pending review.
 
-Status: working. Two synthetic scored cases (`cases/refund-endpoint`, `cases/auth-header`). The original cases came from real reviews on a production codebase and were replaced with synthetic ones for public release.
+Status: working. Three synthetic scored cases (`cases/refund-endpoint`, `cases/auth-header`, `cases/eval-gap`). The original cases came from real reviews on a production codebase and were replaced with synthetic ones for public release.
 
 ## What keeps it short
 
@@ -28,6 +28,7 @@ review-pr/
   SKILL.md                   orchestrator: the drafts format, the page, the chat reply
   playbooks/
     review-a-pr.md           the steps, start to finish
+    eval-gap.md              lens: does the eval call the production gate, and did a model default change without an eval run
   references/
     infra.md                 scripts, CI, IAM, cloud resources, the CLI stub
     claude-config.md         .claude/ rules, skills, settings, plugins and marketplaces
@@ -55,6 +56,10 @@ review-pr/
       runs/run-1/drafts.md   fails on purpose: a sampled site count and a comment outside the line window
       runs/run-2/drafts.md   the same drafts with both misses fixed (passes, 3 of 3)
       runs/score.md          why run-1 fails, and both scorer outputs
+    eval-gap/                one PR that changes a model default while the eval scores a different path than production
+      key.md                 expected findings: eval missed the production gate, no eval trigger on the registry
+      runs/run-1/drafts.md   hand-written drafts (passes, 2 of 2)
+      runs/score.md
 ```
 
 Run the check on a case: `python3 check/check_drafts.py cases/refund-endpoint/runs/run-1/drafts.md`.

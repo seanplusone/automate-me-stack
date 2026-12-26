@@ -23,6 +23,7 @@ MIN_STEPS, MAX_STEPS = 2, 6
 STEP_LABELS = {"measured", "inferred"}
 MAX_FINDINGS = 5
 MAX_NITS = 1
+MAX_BODY_SENTENCES = 2
 MAX_ROUNDS = 2
 GATE = re.compile(r"^Gate: (blocks|follow-up) \| (\S.*)$")
 VERDICT = re.compile(r"^(approve|approve after .+|needs answer: .+|hold: .+|scope: .+)$")
@@ -46,6 +47,27 @@ def unlinked_refs(comment):
 def comment_words(comment):
     """Words in a comment, counting each markdown link as one."""
     return len(MD_LINK.sub("link", comment).split())
+
+
+ABBREV = re.compile(r"\b(?:e\.g|i\.e|etc|vs|Mr|Mrs|Ms|Dr|No)\.$")
+
+
+def sentences(text):
+    text = " ".join(text.split())
+    if not text:
+        return []
+    out, buf = [], []
+    for part in re.split(r"(?<=[.!?])\s+", text):
+        buf.append(part)
+        joined = " ".join(buf)
+        if ABBREV.search(joined) and not re.search(r"[.!?]\s+\S*$", joined):
+            continue
+        if re.search(r"[.!?]$", part):
+            out.append(joined)
+            buf = []
+    if buf:
+        out.append(" ".join(buf))
+    return out
 
 
 def read(path):
@@ -225,8 +247,14 @@ def check_drafts(path):
             fails.append(f"{name} verdict is hold with no blocking finding")
         if not holds and "blocking" in tags:
             fails.append(f"{name} has a blocking finding but the verdict does not hold")
+        if pr["verdict"] == "approve" and not tags and pr["body"]:
+            fails.append(f"{name} approval with no comments needs an empty Body")
         if pr["verdict"].startswith("approve") and tags and not pr["body"]:
             fails.append(f"{name} approves with comments, so the Body line must say the approval stands with comments inline")
+        if pr["verdict"].startswith("approve") and tags and pr["body"]:
+            n = len(sentences(pr["body"]))
+            if n > MAX_BODY_SENTENCES:
+                fails.append(f"{name} Body has too many sentences ({n}); one extra sentence past the approval is allowed")
         sites = {}
         for f in pr["findings"]:
             if f["match"]:
