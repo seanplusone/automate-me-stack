@@ -576,6 +576,36 @@ def expect_design_facts_paths():
 
 expect_design_facts_paths()
 
+def run_plan(plan):
+    return GOOD.replace("- Output:", plan + "\n- Output:")
+
+
+PARALLEL = "- Run mode: parallel\n- Parallel writes: "
+WRITES = "one | copy | release draft | draft A"
+GUARD = {"parallel-shared-record"}
+expect("explicit serial", run_plan("- Run mode: one-at-a-time"), set())
+expect("parallel readers", run_plan(PARALLEL + "read only"), set())
+expect("parallel distinct outputs", run_plan(PARALLEL + WRITES + "\n  - two | seed | release draft | draft B"), set())
+for bad in ("- Run mode: parallel", "- Run mode: todo: one-at-a-time", "- Run mode: Parallel",
+            "- Run mode: parallel\n  - one-at-a-time", "- Parallel writes: " + WRITES,
+            PARALLEL + "one | reset | release draft | draft B", PARALLEL + "one | copy | release draft | RELEASE Draft",
+            PARALLEL + WRITES + "\n  - two | copy | other | DRAFT   A",
+            PARALLEL + WRITES + "\n  - two | seed | draft A | draft B",
+            PARALLEL + "read only\n  - " + WRITES, PARALLEL + "one | copy | item | <target>"):
+    expect("unsafe plan " + bad, run_plan(bad), GUARD)
+for target in ("???", "n/a", "tbd.", "./portrait", "a/../portrait", "a//portrait", "/absolute", "a/*"):
+    expect("ambiguous output " + target, run_plan(PARALLEL + "one | copy | portrait | " + target), GUARD)
+expect("two named work copies", run_plan(PARALLEL + "eyes | copy | model.blend | work/eyes.blend"), set())
+
+for target in ("{target}", "todo: out", "work/tbd", "portrait/eyes", "work/out/sub", "work"):
+    shared = "one | copy | portrait | work/out\n  - two | copy | portrait | " + target
+    expect("overlap or marker " + target, run_plan(PARALLEL + shared), GUARD)
+
+expect("unrelated seed cannot mask undeclared writes",
+       run_plan("- Run mode: parallel").replace("The couple pays 2000.", "Edit note A. Seed order 1042."), GUARD)
+
+
+
 if __name__ == "__main__":
     for f in FAILS:
         print(f"FAIL {f}")
