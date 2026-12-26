@@ -124,6 +124,26 @@ def test_edited_must_have(repo):
     expect_proof_rejected(repo)
 
 
+def test_edited_choice(repo):
+    note = "- Your decisions: Storage: Options: json; sqlite. Pick: json. Why: I want readable files.\n"
+    replace(repo, "- Goal:", note + "- Goal:")
+    sign(repo)
+    expect(repo, SIGNOFF, BRIEF)
+    for old, new in (("Pick: json", "Pick: sqlite"), ("readable files", "fast writes"), (note, "")):
+        replace(repo, old, new)
+        expect(repo, SIGNOFF, BRIEF, code=2, stop=True)
+        if new:
+            replace(repo, new, old)
+    expect_proof_rejected(repo)
+
+
+def test_added_choice(repo):
+    sign(repo)
+    replace(repo, "- Goal:", "- Your decisions: none needed: we agreed on storage.\n- Goal:")
+    expect(repo, SIGNOFF, BRIEF, code=2, stop=True)
+
+
+
 def test_edited_verify(repo):
     sign(repo)
     replace(repo, "  - m2: `echo ok`", "  - m2: `echo changed`")
@@ -166,7 +186,7 @@ def test_missing_must_haves(repo):
 if __name__ == "__main__":
     cases = (
         test_hash, test_unsigned, test_signed, test_edited_must_have, test_edited_verify,
-        test_edited_goal, test_wrong_hash, test_signed_off_format, test_missing_must_haves,
+        test_added_choice, test_edited_choice, test_edited_goal, test_wrong_hash, test_signed_off_format, test_missing_must_haves,
     )
     for case in cases:
         try:
